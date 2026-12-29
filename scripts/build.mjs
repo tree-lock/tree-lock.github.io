@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, cpSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { Marked, Renderer } from 'marked'
@@ -13,6 +14,7 @@ const siteName = 'TreeZLock'
 const homeTitle = '前端场景解决方案合集'
 const homeIntro = '用视频、代码和交互实验，记录 AI 应用与前端工程中的问题和解法。'
 const read = f => readFileSync(f, 'utf8').trim()
+const asset = file => '/assets/'+file+'?v='+createHash('sha256').update(readFileSync('static/assets/'+file)).digest('hex').slice(0,10)
 const output = (path, value) => {
   mkdirSync(dirname('docs' + path), {recursive:true})
   writeFileSync('docs' + path, value + '\n')
@@ -43,7 +45,7 @@ const homeLink = '<a class="back" href="/">'+icon('back',17)+'返回首页</a>'
 const year = new Date().getUTCFullYear()
 const footer = '<footer><span>© '+year+' TreeZLock</span><nav><a href="/blog/">旧版博客</a><a href="https://github.com/tree-lock">GitHub '+icon('external',13)+'</a><a href="/feed.xml">'+icon('rss',14)+' RSS</a></nav></footer>'
 const pages = new Set()
-function page(path, title, description, main, poster='', kind='website') {
+function page(path, title, description, main, poster='', kind='website', extraHead='') {
   const name = path==='/' ? siteName : title+' · '+siteName
   pages.add(path)
   const html = [
@@ -53,8 +55,9 @@ function page(path, title, description, main, poster='', kind='website') {
     '<link rel="canonical" href="'+site+path+'"><link rel="alternate" type="application/rss+xml" href="/feed.xml" title="TreeZLock">',
     '<meta property="og:title" content="'+escape(title)+'"><meta property="og:description" content="'+escape(description)+'"><meta property="og:type" content="'+kind+'"><meta property="og:url" content="'+site+path+'">',
     poster ? '<meta property="og:image" content="'+site+poster+'">' : '',
-    '<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><script src="/assets/theme.js"></script><link rel="stylesheet" href="/assets/styles.css">',
-    '<script defer src="/assets/site.js"></script></head><body>'+theme+'<main class="page-wrap '+(path==='/'?'home':'detail')+'">'+main+footer+'</main></body></html>'
+    '<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><script src="'+asset('theme.js')+'"></script><link rel="stylesheet" href="'+asset('styles.css')+'">',
+    extraHead,
+    '<script defer src="'+asset('site.js')+'"></script></head><body>'+theme+'<main class="page-wrap '+(path==='/'?'home':'detail')+'">'+main+footer+'</main></body></html>'
   ]
   output(path.endsWith('/') ? path+'index.html':path, html.join('\n'))
 }
@@ -70,7 +73,7 @@ for (const folder of files) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !Number.isInteger(e.episode) || !/^[\w.-]+\.mp4$/.test(e.video) || !/^[\w.-]+$/.test(e.release)) throw Error('校验期号或文件名 '+slug)
   if (!e.chapters?.length || seconds(e.chapters[0][0])!==0 || !seconds(e.duration) || e.chapters.some(([at],i) => !Number.isFinite(seconds(at)) || seconds(at)>=seconds(e.duration) || (i && seconds(at)<=seconds(e.chapters[i-1][0])))) throw Error('请核对章节时间 '+slug)
   if (entries.some(v=>v.episode===e.episode)) throw Error('期号重复')
-  if (e.lab && !/^\/[a-z0-9/-]+\/$/.test(e.lab)) throw Error('实验地址格式有误')
+  if (e.legacyLab && !/^\/lab\/(?:[a-z0-9-]+\/)?$/.test(e.legacyLab)) throw Error('实验地址格式有误')
   if (!/^[\w-]+\.(png|jpg|webp)$/.test(e.poster)) throw Error('缺少封面文件名')
   const article = read(directory+'article.md').replaceAll('\r','')
   if (!article.startsWith('# '+e.title+'\n')) throw Error('标题和元数据不一致 '+slug)
@@ -86,10 +89,13 @@ for (const folder of files) {
   const assets='/media/'+slug+'/'
   const watch='/watch/'+slug+'/', post='/posts/'+slug+'/'
   const labZip=existsSync(directory+'lab.zip')
+  const lab=existsSync(directory+'lab.html') ? read(directory+'lab.html') : ''
+  const cover=existsSync(directory+'cover.html') ? read(directory+'cover.html') : ''
+  if (lab && (!lab.includes('id="lab"') || !existsSync('static/assets/'+slug+'.css') || !existsSync('static/assets/'+slug+'.js'))) throw Error('请核对实验组件与资源 '+slug)
   mkdirSync('docs'+assets,{recursive:true})
   for (const f of [e.poster, 'zh-CN.srt',...(labZip?['lab.zip']:[])]) cpSync(directory+f,'docs'+assets+f)
   output(assets+'zh-CN.vtt','WEBVTT\n\n'+raw.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g,'$1.$2'))
-  entries.push({...e, labZip, post, watch, video, assets, slug, poster:assets+e.poster, article:article.slice(article.indexOf('\n')).trim(), cues})
+  entries.push({...e, lab, cover, labZip, post, watch, video, assets, slug, poster:assets+e.poster, article:article.slice(article.indexOf('\n')).trim(), cues})
 }
 entries.sort((a,b)=>b.episode-a.episode)
 if (!entries.length) throw Error('至少保留一期已发布内容')
@@ -101,65 +107,126 @@ for (const name of ['manrope','fraunces']) {
 }
 output('/.nojekyll','')
 for (const [name,lang] of Object.entries({typescript,javascript,css,bash})) highlighter.registerLanguage(name,lang)
-function renderMarkdown(source) {
+
+function renderMarkdown(e) {
   const renderer=new Renderer()
   const toc=[]
+  let section=0, pending=''
+  function syncButton(at, text) {
+    if(!at) return ''
+    if(!/^\d{2}:[0-5]\d$/.test(at) || seconds(at)>=seconds(e.duration)) throw Error('无效的视频时间 '+at)
+    return `<button type="button" class="sync" data-sec="${seconds(at)}" aria-label="从 ${at} 播放${escape(text)}" title="播放对应视频">${icon('play',14)}${at}</button>`
+  }
+  renderer.html=function(token) {
+    // 独立的 Markdown 注释用于安排实验和视频时间，代码块中的注释不参与解析。
+    const spec=token.text.trim()
+    const timestamp=spec.match(/^<!--\s*(\d\d:\d\d)\s*-->$/)
+    if(timestamp) {
+      if(pending) throw Error('重复标记视频位置 '+e.slug)
+      pending=timestamp[1]
+      return ''
+    }
+    const lab=spec.match(/^<!--\s*lab(?:\s+(\d\d:\d\d))?\s*-->$/)
+    if(!lab) return Renderer.prototype.html.call(this,token)
+    if(!e.lab || toc.some(t=>t.id==='lab')) throw Error('实验组件缺失或重复 '+e.slug)
+    const text=e.labTitle||'交互实验'
+    toc.push({id:'lab',text,at:lab[1]})
+    const jump=syncButton(lab[1],text)
+    return e.lab + (jump?`<div class="listen">${escape(e.labReplay||'回看演示')} ${jump}</div>`:'')
+  }
   renderer.heading=function({tokens,depth,text}) {
-    const id='part-'+(toc.length+1)
-    toc.push({id,text})
-    return '<h'+depth+' id="'+id+'">'+this.parser.parseInline(tokens)+'</h'+depth+'>'
+    const id='part-'+(++section)
+    const at=pending
+    pending=''
+    toc.push({id,text,at})
+    return `<h${depth} id="${id}" tabindex="-1">${this.parser.parseInline(tokens)}${syncButton(at,text)}</h${depth}>`
   }
   renderer.code=function({lang,text}) {
     const code=lang&&highlighter.getLanguage(lang)?highlighter.highlight(text,{language:lang}).value:escape(text)
     return '<div class="snippet"><div class="code-top">'+escape(lang==='ts'?'TypeScript':lang||'代码')+'<button class="copy" type="button">'+icon('copy',15)+'<span>复制</span></button></div><pre tabindex="0"><code>'+code+'</code></pre></div>'
   }
-  const html=new Marked({renderer}).parse(source)
-  return {html,toc}
+  const parts=e.article.split(/^<!-- player -->$/m)
+  if(parts.length>2) throw Error('播放器只能出现一次 '+e.slug)
+  const intro=parts.length===2 ? new Marked().parse(parts[0]) : ''
+  const html=new Marked({renderer}).parse(parts.at(-1))
+  if(pending || (e.lab && !toc.some(h=>h.id==='lab'))) throw Error('检查未使用的章节时间或实验 '+e.slug)
+  return {intro,html,toc}
 }
 
-function card(type,summary,href,title,info,call) {
-  return '<a href="'+href+'" class="island-shell feature-card">'+
-    '<div class="card-meta">'+icon(type,21)+'<span>'+info+'</span>'+icon('arrow',17)+'</div>'+
-    '<h3>'+escape(title)+'</h3><p>'+escape(summary)+'</p><span class="call">'+call+'</span></a>'
-}
 function heading(e) {
-  return '<p class="island-kicker">EP. '+pad(e.episode)+' <span> / </span> '+escape(e.tag)+'</p>'
+  return `<div class="row-title"><p class="island-kicker">EP. ${pad(e.episode)} <span>/</span> ${escape(e.tag)}</p><time datetime="${e.date}">${e.date.replaceAll('-','.')}</time></div>`
 }
 function row(e) {
-  const {toc}=renderMarkdown(e.article)
-  return '<section class="episode rise-in" id="ep-'+pad(e.episode)+'"><div class="row-title">'+heading(e)+'<time datetime="'+e.date+'">'+e.date.replaceAll('-','.')+'</time></div>'+
-    '<h2>'+escape(e.title)+'</h2><div class="grid">'+
-    card('video',e.summary,e.watch,'视频讲解',e.duration,'观看视频')+
-    card('article',e.articleSummary||'沿着代码看完整个处理过程，从异步回调到播放器，逐步厘清实现细节。',e.post,e.articleTitle||'实现笔记',toc.length+' 节','阅读文章')+
-    (e.lab?card('lab',e.labSummary||'调整实验条件，观察不同实现的运行结果，动手验证文章里的结论。',e.lab,e.labTitle||'交互实验','可交互','打开实验'):'')+
-    '</div></section>'
+  return `<a href="${e.post}" class="episode feature-card island-shell rise-in" id="ep-${pad(e.episode)}">
+    <div class="episode-copy">
+      ${heading(e)}
+      <h2>${escape(e.title)}</h2>
+      <p class="excerpt">${escape(e.summary)}</p>
+      <div class="card-meta"><span class="call">阅读本期 ${icon('arrow',16)}</span><span>${icon('video',16)} ${e.duration}</span>${e.lab?'<span>'+icon('lab',15)+' 互动实验</span>':''}</div>
+    </div>
+    ${e.cover || `<img class="cover" alt="" src="${e.poster}" width="384" height="216" loading="lazy">`}
+  </a>`
+}
+function player(e,toc) {
+  const chapters=e.chapters.map(([at,label])=>`<button type="button" class="jump chapter" data-sec="${seconds(at)}"><time>${at}</time><span>${escape(label)}</span></button>`).join('')
+  const transcript=e.cues.map(c=>`<button type="button" class="jump cue" data-sec="${c.from}"><time>${stamp(c.from)}</time><span>${escape(c.text)}</span></button>`).join('')
+  const first=toc[0] || {id:'text',text:'继续阅读'}
+  return `<div id="player" class="media island-shell">
+    <div class="player-grid">
+      <div class="player"><video id="video" playsinline preload="none" controls poster="${e.poster}" aria-label="${escape(e.title)}" src="${e.video}"><track kind="captions" label="简体中文" srclang="zh" src="${e.assets}zh-CN.vtt"></video>
+        <p class="failure" hidden>视频暂时无法播放。<a href="${e.video}">下载 MP4</a> 或 <a href="#text">继续阅读</a></p>
+      </div>
+      <div class="chapters">
+        <h2>视频章节 <span>${e.duration}</span></h2>
+        <button type="button" class="chapter-toggle" aria-controls="chapter-list" aria-expanded="false">视频章节 <span>${escape(e.chapters[0][1])}</span></button>
+        <div id="chapter-list">${chapters}</div>
+      </div>
+    </div>
+    <div class="media-tools">
+      <a class="read-along" href="#${first.id}">${icon('article',16)}<span class="read-label">对应正文</span><strong>${escape(first.text)}</strong>${icon('arrow',15)}</a>
+      ${e.lab?`<a class="try-lab" href="#lab">${icon('lab',16)}${escape(e.labAction||'动手试试')}</a>`:''}
+      <button type="button" class="caption-toggle" aria-expanded="false" aria-controls="captions">逐句字幕</button>
+    </div>
+    <div id="captions" hidden><p>点击任意一句，从这里开始播放。</p>${transcript}</div>
+  </div>`
+}
+function contents(toc) {
+  const items=toc.map(({id,text,at})=>`<a href="#${id}"${at?' data-from="'+seconds(at)+'"':''}>${id==='lab'?icon('lab',15):''}<span>${escape(text)}</span></a>`)
+  return `<nav class="toc" aria-label="本期目录">
+    <div class="toc-bar"><h2>本期目录</h2><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="sections">目录</button><a href="#player">${icon('video',16)} 回到视频</a></div>
+    <div id="sections">${items.join('')}</div>
+  </nav>`
+}
+// 已被分享的旧地址只负责定位到同一篇内容，不进入站点地图和订阅源。
+function redirect(from, post, id, title) {
+  const target=post+'#'+id
+  output(from+'index.html',`<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8"><title>${escape(title)}</title>
+    <link rel="canonical" href="${site+post}"><meta http-equiv="refresh" content="0; url=${target}"></head>
+    <body><a href="${target}">前往本期对应位置</a></body></html>`)
 }
 const hero='<section class="hero island-shell rise-in"><div class="hero-text"><p class="island-kicker">TreeZLock</p><h1 class="display-title">'+homeTitle+'</h1><p class="intro">'+homeIntro+'</p></div><div class="art" aria-hidden="true"></div></section>'
 page('/',homeTitle,homeIntro,hero+entries.map(row).join(''),entries[0].poster)
 for(const e of entries) {
-  const {html,toc}=renderMarkdown(e.article)
-  const title=escape(e.title)
-  const controls ='<div class="actions">'+link(e.watch,'观看视频 · '+e.duration,'play',true)+(e.lab?link(e.lab,'打开实验','lab'):'')+'</div>'
-  const top=homeLink+heading(e)
-  const tocHtml=toc.map(h=>'<a href="#'+h.id+'">'+escape(h.text)+'</a>').join('')
-  const article='<div class="article-top">'+top+'<h1 class="display-title">'+title+'</h1><div class="meta">Tree　·　'+e.date+'　·　'+toc.length+' 节</div>'+controls+'</div>'+
-    '<div class="article-grid"><article class="prose island-shell">'+html+'<div class="actions">'+(e.lab?link(e.lab,'亲手验证','lab',true):'')+link(e.watch,'回看视频','video')+'</div></article>'+
-    '<aside class="toc"><h2>文章目录</h2>'+tocHtml+'<hr><a href="'+repo+'/blob/main/content/'+e.slug+'/article.md">在 GitHub 阅读 '+icon('external',13)+'</a></aside></div>'
-  page(e.post,e.title,e.summary,article,e.poster,'article')
-  const chapters=e.chapters.map(([at,label])=>'<button type="button" class="jump chapter" data-sec="'+seconds(at)+'"><time>'+at+'</time>'+escape(label)+'</button>').join('')
-  const transcript=e.cues.map(c=>'<button type="button" class="jump cue" data-sec="'+c.from+'"><time>'+stamp(c.from)+'</time><span>'+escape(c.text)+'</span></button>').join('')
-  const player='<div class="watch-top">'+top+'<h1 class="display-title">'+title+'</h1></div>'+
-    '<div class="player-grid island-shell"><div class="player"><video id="video" playsinline preload="none" controls poster="'+e.poster+'" aria-label="'+title+'" src="'+e.video+'"><track kind="captions" label="简体中文" srclang="zh" src="'+e.assets+'zh-CN.vtt"></video>'+
-    '<p class="failure" hidden>视频暂时无法播放。<a href="'+e.video+'">下载 MP4</a> 或 <a href="'+e.post+'">阅读配套文章</a></p></div>'+
-    '<aside class="chapters"><h2>视频章节 <span>'+e.duration+'</span></h2>'+chapters+'</aside></div>'+
-    '<div class="watch-actions"><div class="actions">'+link(e.post,'阅读文章','article',true)+(e.lab?link(e.lab,'交互实验','lab'):'')+'</div><div class="downloads"><a href="'+e.video+'">'+icon('down',15)+' 视频</a><a download href="'+e.assets+'zh-CN.srt">字幕</a>'+(e.labZip?'<a download href="'+e.assets+'lab.zip">实验源码</a>':'')+'</div></div>'+
-    '<p class="note">'+escape(e.credit||'旁白使用作者本人授权的 AI 合成音色。')+'</p>'+
-    '<details class="transcript island-shell"><summary>逐句字幕<span>点击句子跳转播放</span></summary>'+transcript+'</details>'
-  page(e.watch,'视频 · '+e.title,e.summary,player,e.poster,'video.other')
-  if(e.lab) pages.add(e.lab)
+  const {intro,html,toc}=renderMarkdown(e)
+  const head=e.lab ? `<link rel="stylesheet" href="${asset(e.slug+'.css')}"><script type="module" src="${asset(e.slug+'.js')}"></script>` : ''
+  const article=`<div class="detail-nav">${homeLink}<a class="wordmark" href="/">TreeZLock</a></div>
+    <article>
+      <header class="article-top">${heading(e)}<h1 class="display-title">${escape(e.title)}</h1><div class="lead">${intro}</div></header>
+      ${player(e,toc)}
+      <div class="article-grid">
+        ${contents(toc)}
+        <div id="text" class="prose">${html}
+          <div class="downloads"><a href="${e.video}">${icon('down',15)} 下载视频</a><a download href="${e.assets}zh-CN.srt">字幕</a>${e.labZip?'<a download href="'+e.assets+'lab.zip">实验源码</a>':''}<a href="${repo}/blob/main/content/${e.slug}/article.md">Markdown ${icon('external',13)}</a></div>
+          <p class="note">${escape(e.credit||'旁白使用作者本人授权的 AI 合成音色。')}</p>
+        </div>
+      </div>
+    </article>`
+  page(e.post,e.title,e.summary,article,e.poster,'article',head)
+  if(e.legacyWatch) redirect(e.watch,e.post,'player',e.title)
+  if(e.legacyLab) redirect(e.legacyLab,e.post,'lab',e.title)
 }
 page('/404.html','页面不存在','页面不存在',homeLink+'<section class="hero island-shell"><p class="island-kicker">TreeZLock / 404</p><h1>没有找到这个页面</h1>'+link('/','查看最新一期','back',true)+'</section>')
 output('/robots.txt','User-agent: *\nAllow: /\nSitemap: '+site+'/sitemap.xml')
 output('/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+Array.from(pages).filter(p=>!p.endsWith('.html')).map(p=>'<url><loc>'+site+p+'</loc></url>').join('')+'</urlset>')
 output('/feed.xml','<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>TreeZLock · '+homeTitle+'</title><link>'+site+'/</link><description>'+homeIntro+'</description>'+entries.map(e=>'<item><title>'+escape(e.title)+'</title><link>'+site+e.post+'</link><guid>'+site+e.post+'</guid><pubDate>'+new Date(e.date+'T00:00:00Z').toUTCString()+'</pubDate><description>'+escape(e.summary)+'</description></item>').join('')+'</channel></rss>')
-console.log('已生成 '+entries.length+' 期内容，含文章、视频页、字幕和 RSS。')
+console.log('已生成 '+entries.length+' 期互动博客、字幕和 RSS。')

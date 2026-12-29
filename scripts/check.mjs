@@ -1,47 +1,99 @@
-import { existsSync,readFileSync,readdirSync } from 'node:fs'
-import { resolve,sep } from 'node:path'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { resolve, sep } from 'node:path'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { Marked } from 'marked'
 
 const root = resolve('docs')
 const base = 'https://tree-lock.github.io'
-const read = file => readFileSync(file,'utf8')
-let pages=0, links=0
-for (const name of readdirSync(root,{recursive:true})) {
-  assert.ok(!/\.(mp4|wav|mp3|m4a|dat|mov|safetensors|onnx|env)$/i.test(name),'不应公开 '+name)
+const read = file => readFileSync(file, 'utf8')
+const values = (source, pattern) => Array.from(source.matchAll(pattern), match => match[1])
+const seconds = stamp => stamp.replace(',', '.').split(':').reduce((n, part) => n * 60 + Number(part), 0)
+const pages = []
+let links = 0
+for (const name of readdirSync(root, { recursive: true })) {
+  assert.ok(!/\.(mp4|wav|mp3|m4a|dat|mov|safetensors|onnx|env)$/i.test(name), '不应公开 ' + name)
   if (!name.endsWith('.html')) continue
-  pages++
-  const src = read(root+'/'+name)
-  assert.ok(src.includes('lang="zh-') && src.includes('<title>'),name)
-  assert.ok(!/\/Users\/|file:\/\/|localhost:|127\.0\.0\.1|FULL_SCRIPT_PLACEHOLDER/.test(src),'检查本地路径 '+name)
-  for (const [,url] of src.matchAll(/(?:src|href)="([^"]+)"/g)) {
-    const link=new URL(url, base+'/'+name)
-    if (link.origin!==base || link.pathname==='/blog/') continue
-    const target=resolve(root,'.'+link.pathname+(link.pathname.endsWith('/')?'index.html':''))
-    assert.ok(target.startsWith(root+sep) && existsSync(target),name+' 无效资源 '+url)
-    if (link.hash) assert.ok(read(target).includes('id="'+link.hash.slice(1)+'"'),url)
+  pages.push(name)
+  const src = read(root + '/' + name)
+  assert.ok(src.includes('lang="zh-') && src.includes('<title>'), name)
+  assert.ok(!/\/Users\/|file:\/\/|localhost:|127\.0\.0\.1|FULL_SCRIPT_PLACEHOLDER/.test(src), '检查本地路径 ' + name)
+  for (const url of values(src, /(?:src|href|poster)="([^"]+)"/g)) {
+    const link = new URL(url, base + '/' + name)
+    if (link.origin !== base || link.pathname === '/blog/') continue
+    const target = resolve(root, '.' + link.pathname + (link.pathname.endsWith('/') ? 'index.html' : ''))
+    assert.ok(target.startsWith(root + sep) && existsSync(target), name + ' 无效资源 ' + url)
+    if (link.hash) assert.ok(read(target).includes('id="' + link.hash.slice(1) + '"'), url)
     links++
   }
 }
-const home=read('docs/index.html')
-for(const slug of readdirSync('content')) {
-  const e=JSON.parse(read('content/'+slug+'/episode.json'))
-  const watch='docs/watch/'+slug+'/index.html'
-  const post='docs/posts/'+slug+'/index.html'
-  if(e.draft) {
-    assert.ok(!existsSync(watch)&&!existsSync(post)&&!existsSync('docs/media/'+slug),'草稿仍有旧构建产物 '+slug)
+
+const expected = ['index.html', '404.html']
+const posts = []
+function redirect(path, target) {
+  expected.push(path.slice(1) + 'index.html')
+  const src = read('docs' + path + 'index.html')
+  assert.ok(src.includes('content="0; url=' + target + '"') && src.includes('href="' + target + '"'), path)
+}
+
+for (const folder of readdirSync('content', { withFileTypes: true })) {
+  if (!folder.isDirectory()) continue
+  const slug = folder.name
+  const source = 'content/' + slug + '/'
+  const media = 'docs/media/' + slug + '/'
+  const e = JSON.parse(read(source + 'episode.json'))
+  if (e.draft) {
+    assert.ok(!existsSync(media), '草稿仍有旧媒体文件 ' + slug)
     continue
   }
-  assert.ok(home.includes('/posts/'+slug+'/') && home.includes('/watch/'+slug+'/'))
-  assert.ok(read(post).includes('class="prose island-shell"'))
-  const player=read(watch)
-  assert.ok(player.includes('/releases/download/'+e.release+'/'+e.video))
-  assert.equal([...player.matchAll(/class="jump chapter"/g)].length,e.chapters.length)
-  assert.equal([...player.matchAll(/class="jump cue"/g)].length,read('content/'+slug+'/zh-CN.srt').split('-->').length-1)
-  assert.equal(read('docs/media/'+slug+'/zh-CN.srt'),read('content/'+slug+'/zh-CN.srt'))
+  const post = '/posts/' + slug + '/'
+  posts.push(post)
+  expected.push(post.slice(1) + 'index.html')
+  if (e.legacyWatch) redirect('/watch/' + slug + '/', post + '#player')
+  if (e.legacyLab) redirect(e.legacyLab, post + '#lab')
+
+  const html = read('docs' + post + 'index.html')
+  const lab = existsSync(source + 'lab.html')
+  assert.equal([...html.matchAll(/\sid="lab"/g)].length, Number(lab), '实验数量 ' + slug)
+  if (lab) {
+    assert.ok(html.includes(read(source + 'lab.html').trim()), '实验未内嵌 ' + slug)
+    for (const ext of ['js', 'css']) assert.ok(html.includes('/assets/' + slug + '.' + ext), '实验资源 ' + slug)
+  }
+  assert.ok(html.includes('id="text"'), '正文 ' + slug)
+  const video = 'https://github.com/tree-lock/tree-lock.github.io/releases/download/' + e.release + '/' + e.video
+  assert.deepEqual(values(html, /<video\b[^>]*\ssrc="([^"]+)"/g), [video], '内嵌视频 ' + slug)
+  const duration = seconds(e.duration)
+  const chapters = e.chapters.map(([at]) => seconds(at))
+  assert.ok([e.duration, ...e.chapters.map(([at]) => at)].every(t => /^\d\d:[0-5]\d$/.test(t)), '时间格式 ' + slug)
+  assert.ok(chapters[0] === 0 && chapters.every((t, i) => t < duration && (!i || t > chapters[i - 1])), '章节顺序 ' + slug)
+  assert.deepEqual(values(html, /class="jump chapter" data-sec="([^"]+)"/g).map(Number), chapters, '视频章节 ' + slug)
+
+  const srt = read(source + 'zh-CN.srt')
+  const starts = values(srt, /^(\d\d:\d\d:\d\d,\d{3}) --> /gm).map(seconds)
+  assert.ok(starts.length && starts.length === srt.trim().split(/\r?\n\r?\n+/).length, '字幕格式 ' + slug)
+  assert.deepEqual(values(html, /class="jump cue" data-sec="([^"]+)"/g).map(Number), starts, '逐句字幕 ' + slug)
+  assert.equal(read(media + 'zh-CN.srt'), srt)
+  const vtt = srt.trim().replaceAll('\r', '').replace(/(\d\d:\d\d:\d\d),(\d{3})/g, '$1.$2')
+  assert.equal(read(media + 'zh-CN.vtt').trim(), 'WEBVTT\n\n' + vtt, '字幕轨 ' + slug)
+
+  // 只提取独立的 HTML 注释，避免把代码示例中的时间标记当成跳转按钮。
+  const tokens = new Marked().lexer(read(source + 'article.md'))
+  const times = tokens.filter(t => t.type === 'html')
+    .map(t => t.text.trim().match(/^<!--\s*(?:lab\s+)?(\d\d:[0-5]\d)\s*-->$/)?.[1])
+    .filter(Boolean).map(seconds)
+  assert.ok(times.every(t => t < duration), '正文时间超出视频 ' + slug)
+  assert.deepEqual(values(html, /class="sync" data-sec="([^"]+)"/g).map(Number), times, '正文时间 ' + slug)
+  assert.deepEqual(values(html, /data-from="([^"]+)"/g).map(Number), times, '目录时间 ' + slug)
 }
-if(existsSync('static/lab/barge-in.ts')) {
- const args=Number(process.versions.node.split('.')[0])<23?['--experimental-strip-types']:[]
- execFileSync(process.execPath,[...args,'static/lab/barge-in.ts'],{stdio:'inherit'})
+
+// 首页、站点地图、订阅源每期只收录一次，旧地址仅供跳转。
+assert.deepEqual(pages.sort(), expected.sort(), '页面数量或路径')
+assert.deepEqual(values(read('docs/index.html'), /<a [^>]*href="(\/(?:posts|lab|watch)\/[^"]*)"/g).sort(), posts.sort(), '首页入口')
+const urls = posts.map(path => base + path)
+assert.deepEqual(values(read('docs/sitemap.xml'), /<loc>([^<]+)<\/loc>/g).sort(), [base + '/', ...urls], '站点地图')
+assert.deepEqual(values(read('docs/feed.xml'), /<guid>([^<]+)<\/guid>/g).sort(), urls, '订阅源')
+if (existsSync('static/lab/barge-in.ts')) {
+  const args = Number(process.versions.node.split('.')[0]) < 23 ? ['--experimental-strip-types'] : []
+  execFileSync(process.execPath, [...args, 'static/lab/barge-in.ts'], { stdio: 'inherit' })
 }
-console.log('通过 '+pages+' 个页面和 '+links+' 个内部引用检查')
+console.log('通过 ' + posts.length + ' 期互动博客、' + pages.length + ' 个页面和 ' + links + ' 个内部引用检查')

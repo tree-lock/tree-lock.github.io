@@ -1,12 +1,12 @@
 # TreeZLock
 
-[首页](https://tree-lock.github.io/) · [第一期文章](https://tree-lock.github.io/posts/barge-in/) · [观看视频](https://tree-lock.github.io/watch/barge-in/) · [语音打断实验](https://tree-lock.github.io/lab/)
+[首页](https://tree-lock.github.io/) · [第一期《为什么你打断了 AI，它却还在继续说话？》](https://tree-lock.github.io/posts/barge-in/) · [订阅更新](https://tree-lock.github.io/feed.xml)
 
-站点由本地脚本生成。GitHub Pages 从 `main` 分支的 `/docs` 目录发布，视频单独托管在 GitHub Releases。
+每期用一篇互动博客讲清一个前端问题。可以先看视频，点章节或字幕定位，再顺着正文读代码、动手做实验。点小节标题旁的时间，就能回看对应的视频片段。
 
 ## 本地预览
 
-使用 Node.js 22.14+ 和 pnpm 12。在仓库根目录运行以下命令，打开 [localhost:4173](http://localhost:4173/)。
+使用 Node.js 22.14+ 和 pnpm 12。在仓库根目录运行以下命令，然后打开 [localhost:4173](http://localhost:4173/)。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -15,30 +15,62 @@ pnpm run check
 pnpm run preview
 ```
 
+构建脚本从 `content/` 读取内容、从 `static/` 复制静态资源，生成 `docs/`。请修改源文件后重新构建。检查脚本核对每期的首页入口、视频和字幕时间、实验组件、站内链接、站点地图及 RSS。
+
 ## 新增一期
 
-运行 `pnpm run new turn-taking`，将 `turn-taking` 换成新一期的短链接名。命令按已有最大期号递增，只在 `content/turn-taking/` 创建两份草稿，不覆盖已有目录。构建会跳过 `draft: true` 的内容。
+运行 `pnpm run new turn-taking`，将 `turn-taking` 换成本期短链接名。命令按已有最大期号递增，在 `content/turn-taking/` 创建两份草稿，保留已有目录。构建跳过 `draft: true` 的内容。
 
-1. 填写 `episode.json` 中的标题、摘要、标签、发布日期（YYYY-MM-DD）、时长（MM:SS）和章节。章节从 `00:00` 开始，按时间递增。核对期号、`release` 标签与 `video` 文件名。
-2. 在 `article.md` 写正文，第一行的一级标题须与 `title` 完全一致。可用 `articleTitle` 和 `articleSummary` 自定义首页文章卡片。观看页的 `credit` 默认说明旁白使用作者本人授权的 AI 合成音色，请按实际情况调整，并在使用 AI 旁白时明确标注。
-3. 添加 `poster.png` 和 `zh-CN.srt`。视频内嵌中文硬字幕，仍需提供同版 SRT 供下载。末条字幕结束时间与视频时长相差不能超过两秒。
-4. 发布前先在本地确认仅使用本人拥有或已获授权的素材，检查声音、字幕与章节。把 `draft` 明确改为 `false`，重新构建、检查并预览文章与观看页。
+1. 在 `episode.json` 填写标题、摘要、标签、发布日期（YYYY-MM-DD）、时长（MM:SS）和章节。章节从 `00:00` 开始，按时间递增。核对期号、`release` 标签与 `video` 文件名。`credit` 默认说明旁白使用作者本人授权的 AI 合成音色，按本期实际情况修改，注明音频来源。
+2. 在 `article.md` 写正文，首行一级标题与 `title` 完全一致。首页使用这一期的标题、摘要和封面。要自定义首页插图，可在本期目录添加静态片段 `cover.html`，整个入口已有链接，插图中无需再放按钮或链接。
+3. 添加视频封面 `poster.png` 和同版字幕 `zh-CN.srt`。末条字幕结束时间与视频时长相差不能超过两秒。即使成片已带字幕，仍需提供 SRT，用于逐句跳转和下载。
+4. 核对内容与素材授权后，将 `draft` 改为 `false`，构建、检查并预览本期。发布后首页、RSS 和站点地图都指向同一个地址 `/posts/turn-taking/`。
 
-新一期默认不附实验。如需新增实验，在 `static/` 下准备页面，用 `lab` 指向它的站内路径。可用 `labTitle` 和 `labSummary` 自定义实验卡片，另将公开源码压缩为本期目录下的 `lab.zip` 供下载。
+### 安排视频和正文
+
+用独占一行的注释标出播放器和小节时间，注释与正文之间留空行。例如第一期采用这样的写法。
+
+```md
+# 为什么你打断了 AI，它却还在继续说话？
+
+我问语音助手「深圳明天天气怎么样？」说到一半，我改问广州。
+
+<!-- player -->
+
+<!-- 00:25 -->
+
+## 打断时，三段声音走到了哪里？
+
+语音可能正在播放、已经入队，或仍在解码。
+
+<!-- lab 03:07 -->
+```
+
+- `<!-- player -->` 前面是导语，后面是正文。省略时播放器放在正文之前。每期最多使用一次。
+- 在正文标题前写 `<!-- MM:SS -->`，为这个标题添加回看按钮。时间要早于视频结束，可以与文章顺序不同。
+- `<!-- lab 03:07 -->` 在当前位置插入实验，并提供从 03:07 开始的回看按钮。只需实验时用 `<!-- lab -->`。没有实验时省略该标记和实验文件。
+
+### 在文中嵌入实验
+
+按[第一期实验](content/barge-in/lab.html)的结构，在本期目录添加 `lab.html`，以 `<section id="lab">` 作为根元素。在 `static/assets/` 放同名的 `turn-taking.css` 和 `turn-taking.js`，分别提供局部样式和原生模块。每期最多一个实验。
+
+实验初始暂停。用户开始操作时，实验根元素派发可冒泡的 `lab:interact` 事件，让视频暂停。视频开始播放时，实验监听根元素的 `lab:pause` 事件并暂停模拟。可将公开源码打包成 `lab.zip` 放进本期目录，文末会自动显示下载链接。
+
+在 `episode.json` 中可用 `labTitle` 修改目录标题，用 `labAction` 修改播放器旁的实验入口，用 `labReplay` 修改回看按钮说明（默认「回看演示」）。第一期的 `legacyWatch` 和 `legacyLab` 专供已分享的旧网址跳转，新一期无需这两个字段。
 
 ## 发布视频与站点
 
-MP4 放在仓库外。**不要将视频、录音样本或模型权重提交到 Git，也不要把样本上传到 Release。** 第一期使用 [ep-01](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-01)，附件名为 `EP01-Barge-In-v2.mp4`。文件名及大小写必须与 `episode.json` 的 `video` 一致。
+成片单独托管在 GitHub Releases，GitHub Pages 从 `main` 分支的 `/docs` 目录发布。**MP4 放在仓库外，录音样本和模型权重请始终保留在本地。** 第一期使用 [ep-01](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-01) 中的 `EP01-Barge-In-v3.mp4`，V2 作为无配乐存档保留。
 
-以下以第二期为例。用已登录的 GitHub CLI 创建 Release 并附上成片。若标签对应的 Release 已存在，只用第二条命令补传缺少的附件。
+以第二期为例，用已登录的 GitHub CLI 创建 Release 并附上成片。文件名及大小写须与 `episode.json` 的 `video` 一致。
 
 ```sh
 gh release create ep-02 "$HOME/Movies/EP02-turn-taking.mp4" --title "EP02" --notes "本期使用 AI 旁白。"
-# 仅在已有 Release 且附件缺失时使用
+# 仅在已有 Release 且附件缺失时改用这一条
 gh release upload ep-02 "$HOME/Movies/EP02-turn-taking.mp4"
 ```
 
-确认观看页能播放成片、字幕链接能下载后，在 `main` 分支显式暂存本期文件和构建产物，检查清单再推送。
+确认本地预览能播放视频、跳转到对应时间、下载字幕，实验与视频能互相暂停后，检查暂存文件再推送。包含自定义插图或实验时，也要暂存对应的源文件。
 
 ```sh
 pnpm run build
@@ -46,6 +78,6 @@ pnpm run check
 git add -- content/turn-taking/episode.json content/turn-taking/article.md \
   content/turn-taking/poster.png content/turn-taking/zh-CN.srt docs
 git diff --cached --stat
-git commit -m "发布第二期文章与视频页"
+git commit -m "发布第二期互动博客"
 git push origin main
 ```

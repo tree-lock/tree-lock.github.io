@@ -38,8 +38,6 @@ async function main(args) {
     date: '',
     title: '待填写标题',
     summary: '',
-    articleTitle: '',
-    articleSummary: '',
     tag: '',
     duration: '',
     release: `ep-${number}`,
@@ -51,7 +49,19 @@ async function main(args) {
   const dir = join(content, slug)
   await mkdir(dir)
   await writeFile(join(dir, 'episode.json'), JSON.stringify(draft, null, 2) + '\n', { flag: 'wx' })
-  await writeFile(join(dir, 'article.md'), `# ${draft.title}\n\n`, { flag: 'wx' })
+  const article = `# ${draft.title}
+
+<!-- 用一个具体场景引出本期问题。 -->
+
+<!-- player -->
+
+<!-- 00:00 -->
+
+## 问题是怎么出现的？
+
+<!-- 在正文中解释现象、展示代码。需要内联实验时，按 README 插入实验标记。 -->
+`
+  await writeFile(join(dir, 'article.md'), article, { flag: 'wx' })
   console.log(`已创建草稿 content/${slug}/。请填写资料和正文，补齐 poster.png 与 zh-CN.srt，核对视频后将 draft 改为 false。`)
 }
 

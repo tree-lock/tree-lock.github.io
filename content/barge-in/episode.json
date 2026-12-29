@@ -2,14 +2,13 @@
   "episode": 1,
   "date": "2026-12-29",
   "title": "为什么你打断了 AI，它却还在继续说话？",
-  "summary": "从一句迟到的「有阵雨」开始，看清取消请求、停播清队列和轮次校验各自解决了什么问题。",
+  "summary": "从一句迟到的「有阵雨」开始，亲手打断一次语音回复，看看取消请求后，旧声音是怎么混进新回答的。",
   "tag": "实时语音",
   "duration": "04:33",
   "release": "ep-01",
-  "video": "EP01-Barge-In-v2.mp4",
+  "video": "EP01-Barge-In-v3.mp4",
   "poster": "poster.png",
-  "lab": "/lab/",
-  "labTitle": "语音打断时序实验",
+  "labTitle": "语音打断实验",
   "chapters": [
     [
       "00:00",
@@ -44,7 +43,9 @@
       "用迟到的回调验证修复"
     ]
   ],
-  "articleTitle": "语音打断的 TypeScript 实现",
-  "articleSummary": "在解码前记住轮次，在入队和播放前校验。用三段代码处理旧回调和已调度的音源。",
-  "labSummary": "亲手选择打断时刻，对比两条播放队列，看看迟到的语音分片会去哪里。"
+  "legacyLab": "/lab/",
+  "legacyWatch": true,
+  "labAction": "试着打断 AI",
+  "labReplay": "听听两种结果",
+  "credit": "旁白使用作者本人授权的 AI 合成音色。原创配乐《问到广州》。"
 }

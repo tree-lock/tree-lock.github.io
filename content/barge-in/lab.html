@@ -1,0 +1,47 @@
+<section id="lab" class="lab" aria-labelledby="lab-title">
+  <div class="lab-titlebar">
+    <h3 id="lab-title">语音打断实验 <small>无声模拟</small></h3>
+    <div class="modes" role="group" aria-label="实验模式">
+      <button type="button" id="auto" aria-pressed="true">自动演示</button>
+      <button type="button" id="manual" aria-pressed="false">手动打断</button>
+    </div>
+  </div>
+  <div class="scenario">
+    <div class="questions">
+      <span id="first" class="old"><b>07</b>问深圳天气</span>
+      <span class="arrow">→</span>
+      <span id="second" class="new dim"><b>08</b>改问广州</span>
+    </div>
+    <div class="controls">
+      <button type="button" id="replay">重置</button>
+      <button type="button" id="pause">播放</button>
+      <button type="button" id="interrupt">改问广州</button>
+    </div>
+  </div>
+  <div class="time">
+    <span id="clock">0.00 s</span>
+    <input id="scrub" type="range" min="0" max="11300" step="10" value="0" aria-label="演示进度">
+    <span id="end">11.30 s</span>
+  </div>
+  <div class="marks" role="group" aria-label="跳转到关键时刻">
+    <button type="button" id="before"><span>00.00</span>深圳回复</button>
+    <button type="button" id="switch"><span id="cut-time">02.40</span>用户打断</button>
+    <button type="button" id="late"><span>04.20</span>回调迟到</button>
+    <button type="button" id="after"><span>11.30</span>查看结果</button>
+  </div>
+  <div class="cols">
+    <div id="weak" class="strategy">
+      <h4><span>A</span>只取消请求</h4>
+      <div class="body"></div>
+    </div>
+    <div id="full" class="strategy">
+      <h4><span>B</span>完整打断</h4>
+      <div class="body"></div>
+    </div>
+  </div>
+  <div class="lab-note" aria-live="polite" aria-atomic="true">
+    <div id="phase"></div>
+    <p id="caption"></p>
+  </div>
+  <noscript>请开启 JavaScript 以操作模拟播放器。</noscript>
+</section>
