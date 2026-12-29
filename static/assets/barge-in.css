@@ -219,3 +219,71 @@
   .lab .piece i { font-size: 10px }
   .lab .modes button { padding-inline: 4px }
 }
+
+/* 离线版两个实验紧挨着，在线版中间有正文。 */
+#lab + #decode-lab { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line) }
+#decode-lab { --old-width: 45.455%; --new-width: 9.091% }
+#decode-lab :is(.decode-heading, .decode-key, .decode-control, .decode-check, .decode-check label) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#decode-lab .decode-heading { justify-content: space-between; flex-wrap: wrap; gap: 6px }
+#decode-title { font-size: 17px; margin: 0 }
+#decode-lab .decode-key { font-size: 13px; font-weight: 600 }
+#decode-lab .decode-key span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 5px;
+  background: currentColor;
+}
+#decode-lab .decode-setup { margin: 7px 0 12px; color: var(--body); line-height: 1.65 }
+#decode-lab input { accent-color: var(--sea-ink); margin: 0 }
+#decode-lab :is(label, input) { cursor: pointer }
+#decode-delay { flex: 1; min-width: 0; height: 28px }
+#decode-lab :is(output, b) { font: 650 14px var(--mono); white-space: nowrap }
+#decode-remaining { text-align: right; min-width: 7ch }
+#decode-lab .decode-chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0;
+}
+#decode-lab .decode-chart span:nth-child(3n) { text-align: right; font-size: 13px }
+#decode-lab .decode-chart b { color: var(--ocean); display: inline-block; min-width: 7ch }
+#decode-lab .decode-track {
+  display: flex;
+  height: 18px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--link-bg-hover);
+}
+#decode-lab .decode-track.separate { flex-direction: column; gap: 2px; height: 22px }
+#decode-lab .decode-track i { width: var(--new-width); height: 100%; background: currentColor }
+#decode-lab .decode-track .old { width: var(--old-width) }
+#decode-lab .decode-gap-line { margin: 0; color: var(--body) }
+#decode-gap { color: var(--sea-ink) }
+#decode-lab .decode-check {
+  flex-wrap: wrap;
+  margin: 14px 0 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  gap: 4px 16px;
+}
+#decode-lab .decode-check label { gap: 7px; min-height: 32px; font-weight: 650 }
+#decode-guard { width: 16px; height: 16px }
+#decode-result { color: var(--ocean) }
+#decode-lab .decode-check:has(input:not(:checked)) #decode-result { color: var(--orange) }
+@container lab (max-width: 500px) {
+  #decode-title { font-size: 15px }
+  #decode-lab .decode-chart { grid-template-columns: 1fr auto; gap: 6px }
+  #decode-lab .decode-track { grid-column: 1 / -1; grid-row: 2; margin-bottom: 6px }
+  #decode-lab .decode-track.separate { grid-row: 4; margin-bottom: 0 }
+  #decode-lab .decode-control { gap: 6px; font-size: 13px }
+  #decode-lab .decode-check { display: grid }
+  #decode-lab :is(output, b) { font-size: 13px }
+}

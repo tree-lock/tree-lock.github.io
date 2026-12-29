@@ -43,16 +43,16 @@ pnpm run preview
 
 语音可能正在播放、已经入队，或仍在解码。
 
-<!-- lab 02:46.768 -->
+<!-- lab 03:31.726 -->
 ```
 
 - `<!-- player -->` 前面是导语，后面是正文。省略时播放器放在正文之前。每期最多使用一次。
 - 在正文标题前写 `<!-- MM:SS -->`，为这个标题添加回看按钮。时间要早于视频结束，可以与文章顺序不同。视频章节和正文都支持 `MM:SS.mmm`，请直接采用 SRT 的句子起点。页面显示分、秒，实际跳转和目录联动保留毫秒。
-- `<!-- lab 02:46.768 -->` 在当前位置插入实验，点击实验下方的「02:46」会从第 166.768 秒回看两种结果。只需实验时用 `<!-- lab -->`。没有实验时省略该标记和实验文件。
+- `<!-- lab 03:31.726 -->` 在当前位置插入实验，点击实验下方的「03:31」会从第 211.726 秒回看两种结果。只需实验时用 `<!-- lab -->`。没有实验时省略该标记和实验文件。
 
 ### 在文中嵌入实验
 
-按[第一期实验](content/barge-in/lab.html)的结构，在本期目录添加 `lab.html`，以 `<section id="lab">` 作为根元素。在 `static/assets/` 放同名的 `turn-taking.css` 和 `turn-taking.js`，分别提供局部样式和原生模块。每期最多一个实验。
+按[第一期实验](content/barge-in/lab.html)的结构，在本期目录添加 `lab.html`，以 `<section id="lab">` 作为根元素。在 `static/assets/` 放同名的 `turn-taking.css` 和 `turn-taking.js`，分别提供局部样式和原生模块。每期保留一个主实验入口。第一期另用 `<!-- decode -->` 将 `decode.html` 的解码时间对照放进对应小节。用 `<!-- 01:30.443 #serial -->` 为新小节单独指定锚点，避免后文的已有链接改变。
 
 实验初始暂停。用户开始操作时，实验根元素派发可冒泡的 `lab:interact` 事件，让视频暂停。视频开始播放时，实验监听根元素的 `lab:pause` 事件并暂停模拟。可将公开源码打包成 `lab.zip` 放进本期目录，文末会自动显示下载链接。
 
@@ -68,7 +68,7 @@ pnpm run preview
 
 ## 发布视频与站点
 
-成片单独托管在 GitHub Releases，GitHub Pages 从 `main` 分支的 `/docs` 目录发布。**MP4 放在仓库外，录音样本和模型权重请始终保留在本地。** 第一期使用 [ep-01](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-01) 中的 `EP01-Barge-In-v5.mp4`（夜间版），时长 4 分 02 秒。
+成片单独托管在 GitHub Releases，GitHub Pages 从 `main` 分支的 `/docs` 目录发布。**MP4 放在仓库外，录音样本和模型权重请始终保留在本地。** 第一期使用 [ep-01](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-01) 中的 `EP01-Barge-In-v6.mp4`（夜间版，含串行解码对照），时长 4 分 47 秒。
 
 以第二期为例，用已登录的 GitHub CLI 创建 Release 并附上成片。文件名及大小写须与 `episode.json` 的 `video` 一致。
 

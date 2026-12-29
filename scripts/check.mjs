@@ -61,6 +61,10 @@ for (const folder of readdirSync('content', { withFileTypes: true })) {
     assert.ok(html.includes(read(source + 'lab.html').trim()), '实验未内嵌 ' + slug)
     for (const ext of ['js', 'css']) assert.ok(html.includes('/assets/' + slug + '.' + ext), '实验资源 ' + slug)
     if (slug === 'barge-in') {
+      assert.ok(html.includes(read(source + 'decode.html').trim()), '缺少解码对照')
+      for (const id of ['serial', 'decode-lab', 'decode-delay', 'decode-guard']) {
+        assert.equal(html.split('id="' + id + '"').length, 2, '解码对照锚点缺失或重复 ' + id)
+      }
       const audio = readDialogue('docs/' + dialoguePath)
       assert.ok(audio.equals(readDialogue()), '在线与本地试听不一致')
       assert.ok(readFileSync(media + 'lab.zip').equals(readFileSync(source + 'lab.zip')), '离线实验包未更新')
@@ -88,7 +92,7 @@ for (const folder of readdirSync('content', { withFileTypes: true })) {
   // 只提取独立的 HTML 注释，避免把代码示例中的时间标记当成跳转按钮。
   const tokens = new Marked().lexer(read(source + 'article.md'))
   const marks = tokens.filter(t => t.type === 'html')
-    .map(t => t.text.trim().match(/^<!--\s*(?:lab\s+)?(\d\d:[0-5]\d(?:\.\d{3})?)\s*-->$/)?.[1])
+    .map(t => t.text.trim().match(/^<!--\s*(?:lab\s+)?(\d\d:[0-5]\d(?:\.\d{3})?)(?:\s+#[a-z][a-z0-9-]*)?\s*-->$/)?.[1])
     .filter(Boolean)
   for (const at of [...marks, ...e.chapters.map(([time]) => time)]) {
     if (at.includes('.')) assert.ok(starts.includes(seconds(at)), '跳转应对齐字幕起点 ' + slug + ' ' + at)

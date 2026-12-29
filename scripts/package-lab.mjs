@@ -28,14 +28,16 @@ const instructions = `# 语音打断实验
 1. 分别点「试听 A」和「试听 B」，留意「多云」和「有阵雨」出现的位置。
 2. 选择「手动打断」，在「深圳明天」还没说完时点「改问广州」。拖动模拟时间轴，或点「回调迟到」看 07-C 会不会进入待播队列。
 3. 再点「试听」，听听这次打断后的实际分片顺序。试听使用原本的语速，模拟时钟会暂停。
+4. 拖动「深圳解码还需」滑块，在相同条件下比较两种解码方式。取消勾选「入队前校验轮次」，观察旧分片的去向。
 
-index.html 内嵌了样式、脚本和七段合成语音。旁边的 lab.html、barge-in.css 和 barge-in.js 是网站使用的源文件，barge-in.ts 是可独立验证的时间线。使用 Node.js 24 或更新版本运行 node barge-in.ts 可检查六种打断时机。
+index.html 内嵌了样式、脚本和七段合成语音。旁边的 lab.html、decode.html、barge-in.css 和 barge-in.js 是网站使用的源文件，barge-in.ts 是可独立验证的时间线。使用 Node.js 24 或更新版本运行 node barge-in.ts 可检查六种打断时机。
 `
 
 // 离线版直接解码内嵌语音，避免从 file:// 读取相邻文件的跨域限制。
 function packageLab() {
   const audio = readDialogue().toString('base64')
   const lab = read(dir + 'lab.html')
+  const decode = read(dir + 'decode.html')
   const script = read('static/assets/barge-in.js')
   const css = read('static/assets/barge-in.css')
   const styles = read('static/assets/styles.css').split('.hero{')[0].replace(/^@font-face.*$/gm, '')
@@ -53,13 +55,13 @@ ${css}
 main{max-width:840px;margin:3vh auto;padding:clamp(12px,3vw,28px);border-radius:20px}
 .lab{margin:0;padding:0;border:0}
 </style></head><body>
-<main class="island-shell">${lab}</main>
+<main class="island-shell">${lab}${decode}</main>
 <script>${read('static/assets/theme.js')}</script>
 <script type="module">${offline}</script>
 </body></html>\n`
   const files = {
     'index.html': html, 'README.md': instructions, 'barge-in.ts': read('static/lab/barge-in.ts'),
-    'lab.html': lab, 'barge-in.js': script, 'barge-in.css': css
+    'lab.html': lab, 'decode.html': decode, 'barge-in.js': script, 'barge-in.css': css
   }
   const work = mkdtempSync(join(tmpdir(), 'treez-lab-'))
   try {

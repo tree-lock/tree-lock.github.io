@@ -93,6 +93,7 @@ for (const folder of files) {
   const watch='/watch/'+slug+'/', post='/posts/'+slug+'/'
   const labZip=existsSync(directory+'lab.zip')
   const lab=existsSync(directory+'lab.html') ? read(directory+'lab.html') : ''
+  const decode=existsSync(directory+'decode.html') ? read(directory+'decode.html') : ''
   const cover=existsSync(directory+'cover.html') ? read(directory+'cover.html') : ''
   if (lab && (!lab.includes('id="lab"') || !existsSync('static/assets/'+slug+'.css') || !existsSync('static/assets/'+slug+'.js'))) throw Error('请核对实验组件与资源 '+slug)
   mkdirSync('docs'+assets,{recursive:true})
@@ -100,7 +101,7 @@ for (const folder of files) {
   for (const f of [e.poster, 'zh-CN.srt',...(labZip?['lab.zip']:[])]) cpSync(directory+f,'docs'+assets+f)
   output(assets+'zh-CN.vtt','WEBVTT\n\n'+raw.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g,'$1.$2'))
   const media = file => versioned('docs',assets+file)
-  entries.push({...e, lab, cover, labZip, post, watch, video, media, slug, poster:media(e.poster), article:article.slice(article.indexOf('\n')).trim(), cues})
+  entries.push({...e, lab, decode, cover, labZip, post, watch, video, media, slug, poster:media(e.poster), article:article.slice(article.indexOf('\n')).trim(), cues})
 }
 entries.sort((a,b)=>b.episode-a.episode)
 if (!entries.length) throw Error('至少保留一期已发布内容')
@@ -116,7 +117,7 @@ for (const [name,lang] of Object.entries({typescript,javascript,css,bash})) high
 function renderMarkdown(e) {
   const renderer=new Renderer()
   const toc=[]
-  let section=0, pending=''
+  let section=0, pending='', anchor='', decoded=false
   function syncButton(at, text) {
     if(!at) return ''
     if(!validTime.test(at) || seconds(at)>=seconds(e.duration)) throw Error('无效的视频时间 '+at)
@@ -126,10 +127,16 @@ function renderMarkdown(e) {
   renderer.html=function(token) {
     // 独立的 Markdown 注释用于安排实验和视频时间，代码块中的注释不参与解析。
     const spec=token.text.trim()
-    const timestamp=spec.match(/^<!--\s*(\d\d:\d\d(?:\.\d+)?)\s*-->$/)
+    if(spec==='<!-- decode -->') {
+      if(!e.lab || !e.decode || decoded) throw Error('解码实验缺失或重复 '+e.slug)
+      decoded=true
+      return e.decode
+    }
+    const timestamp=spec.match(/^<!--\s*(\d\d:\d\d(?:\.\d+)?)(?:\s+#([a-z][a-z0-9-]*))?\s*-->$/)
     if(timestamp) {
       if(pending) throw Error('重复标记视频位置 '+e.slug)
       pending=timestamp[1]
+      anchor=timestamp[2] || ''
       return ''
     }
     const lab=spec.match(/^<!--\s*lab(?:\s+(\d\d:\d\d(?:\.\d+)?))?\s*-->$/)
@@ -141,7 +148,10 @@ function renderMarkdown(e) {
     return e.lab + (jump?`<div class="listen">${escape(e.labReplay||'回看演示')} ${jump}</div>`:'')
   }
   renderer.heading=function({tokens,depth,text}) {
-    const id='part-'+(++section)
+    // 新增小节可单独命名，已分享的章节链接保持不变。
+    const id=anchor || 'part-'+(++section)
+    if(toc.some(h=>h.id===id)) throw Error('重复的章节锚点 '+id)
+    anchor=''
     const at=pending
     pending=''
     toc.push({id,text,at})
@@ -155,7 +165,7 @@ function renderMarkdown(e) {
   if(parts.length>2) throw Error('播放器只能出现一次 '+e.slug)
   const intro=parts.length===2 ? new Marked().parse(parts[0]) : ''
   const html=new Marked({renderer}).parse(parts.at(-1))
-  if(pending || (e.lab && !toc.some(h=>h.id==='lab'))) throw Error('检查未使用的章节时间或实验 '+e.slug)
+  if(pending || Boolean(e.decode)!==decoded || (e.lab && !toc.some(h=>h.id==='lab'))) throw Error('检查未使用的章节时间或实验 '+e.slug)
   return {intro,html,toc}
 }
 

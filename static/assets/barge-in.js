@@ -405,3 +405,30 @@ $('switch').onclick = () => seek(cut)
 $('late').onclick = () => seek(LATE)
 $('after').onclick = () => seek(END)
 restart(false, false)
+
+// 两条时间线从广州分片到达时算起。解码是否排队，与结果能否入队分别判断。
+const decodeLab = document.getElementById('decode-lab')
+if (decodeLab) {
+  const delay = document.getElementById('decode-delay')
+  const guard = document.getElementById('decode-guard')
+  const guangzhou = 100
+  const scale = Number(delay.max) + guangzhou
+  decodeLab.style.setProperty('--new-width', guangzhou / scale * 100 + '%')
+  function renderDecode() {
+    const remaining = delay.valueAsNumber
+    decodeLab.style.setProperty('--old-width', remaining / scale * 100 + '%')
+    delay.setAttribute('aria-valuetext', remaining + ' 毫秒')
+    document.getElementById('decode-remaining').value = remaining + ' ms'
+    document.getElementById('decode-serial').textContent = remaining + guangzhou + ' ms'
+    document.getElementById('decode-independent').textContent = guangzhou + ' ms'
+    document.getElementById('decode-reason').textContent = remaining ? '队头阻塞让广州多等了' : '两种方式同时完成，等待时间相差'
+    document.getElementById('decode-gap').textContent = remaining + ' ms'
+    const pending = remaining === 0 ? '深圳已解码，回调仍待处理。' : ''
+    document.getElementById('decode-result').textContent = pending + (guard.checked
+      ? '轮次已变，丢弃深圳的旧分片。'
+      : '即使全局串行，深圳的旧分片也会入队。')
+  }
+  delay.addEventListener('input', renderDecode)
+  guard.addEventListener('change', renderDecode)
+  renderDecode()
+}

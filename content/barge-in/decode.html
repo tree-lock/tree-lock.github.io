@@ -1,0 +1,26 @@
+<section id="decode-lab" class="lab" aria-labelledby="decode-title">
+  <div class="decode-heading">
+    <h3 id="decode-title">广州这段语音要等多久？</h3>
+    <div class="decode-key"><span class="old">深圳</span><span class="new">广州</span></div>
+  </div>
+  <p class="decode-setup">广州的分片已到，解码需要 100 ms。假设深圳的旧任务无法中断，独立解码时有空闲资源。</p>
+  <div class="decode-control">
+    <label for="decode-delay">深圳解码还需</label>
+    <input id="decode-delay" type="range" min="0" max="1000" step="10" value="500">
+    <output id="decode-remaining" for="decode-delay">500 ms</output>
+  </div>
+  <div class="decode-chart">
+    <span>全局串行</span>
+    <div class="decode-track" aria-hidden="true"><i class="old"></i><i class="new"></i></div>
+    <span>广州 <b id="decode-serial">600 ms</b> 完成</span>
+    <span>两轮独立</span>
+    <div class="decode-track separate" aria-hidden="true"><i class="old"></i><i class="new"></i></div>
+    <span>广州 <b id="decode-independent">100 ms</b> 完成</span>
+  </div>
+  <p class="decode-gap-line"><span id="decode-reason">队头阻塞让广州多等了</span> <b id="decode-gap">500 ms</b>。</p>
+  <div class="decode-check">
+    <label><input id="decode-guard" type="checkbox" checked>入队前校验轮次</label>
+    <span id="decode-result" role="status">轮次已变，丢弃深圳的旧分片。</span>
+  </div>
+  <small>仅模拟解码耗时。首音延迟还受网络和播放缓冲影响。</small>
+</section>
