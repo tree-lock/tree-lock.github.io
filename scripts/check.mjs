@@ -3,6 +3,7 @@ import { resolve, sep } from 'node:path'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { Marked } from 'marked'
+import { audioFile, dialoguePath, readDialogue } from './package-lab.mjs'
 
 const root = resolve('docs')
 const base = 'https://tree-lock.github.io'
@@ -12,7 +13,8 @@ const seconds = stamp => stamp.replace(',', '.').split(':').reduce((n, part) => 
 const pages = []
 let links = 0
 for (const name of readdirSync(root, { recursive: true })) {
-  assert.ok(!/\.(mp4|wav|mp3|m4a|dat|mov|safetensors|onnx|env)$/i.test(name), '不应公开 ' + name)
+  if (name === dialoguePath) continue
+  assert.ok(!audioFile.test(name) && !/\.(mp4|dat|mov|safetensors|onnx|env)$/i.test(name), '不应公开 ' + name)
   if (!name.endsWith('.html')) continue
   pages.push(name)
   const src = read(root + '/' + name)
@@ -58,15 +60,22 @@ for (const folder of readdirSync('content', { withFileTypes: true })) {
   if (lab) {
     assert.ok(html.includes(read(source + 'lab.html').trim()), '实验未内嵌 ' + slug)
     for (const ext of ['js', 'css']) assert.ok(html.includes('/assets/' + slug + '.' + ext), '实验资源 ' + slug)
+    if (slug === 'barge-in') {
+      const audio = readDialogue('docs/' + dialoguePath)
+      assert.ok(audio.equals(readDialogue()), '在线与本地试听不一致')
+      assert.ok(readFileSync(media + 'lab.zip').equals(readFileSync(source + 'lab.zip')), '离线实验包未更新')
+    }
   }
   assert.ok(html.includes('id="text"'), '正文 ' + slug)
   const video = 'https://github.com/tree-lock/tree-lock.github.io/releases/download/' + e.release + '/' + e.video
   assert.deepEqual(values(html, /<video\b[^>]*\ssrc="([^"]+)"/g), [video], '内嵌视频 ' + slug)
   const duration = seconds(e.duration)
   const chapters = e.chapters.map(([at]) => seconds(at))
-  assert.ok([e.duration, ...e.chapters.map(([at]) => at)].every(t => /^\d\d:[0-5]\d$/.test(t)), '时间格式 ' + slug)
+  assert.match(e.duration, /^\d\d:[0-5]\d$/, '时长格式 ' + slug)
+  for (const [at] of e.chapters) assert.match(at, /^\d\d:[0-5]\d(?:\.\d{3})?$/, '章节时间 ' + slug)
   assert.ok(chapters[0] === 0 && chapters.every((t, i) => t < duration && (!i || t > chapters[i - 1])), '章节顺序 ' + slug)
   assert.deepEqual(values(html, /class="jump chapter" data-sec="([^"]+)"/g).map(Number), chapters, '视频章节 ' + slug)
+  assert.deepEqual(values(html, /class="jump chapter"[^>]*><time>([^<]+)<\/time>/g), e.chapters.map(([at]) => at.slice(0, 5)), '章节显示时间 ' + slug)
 
   const srt = read(source + 'zh-CN.srt')
   const starts = values(srt, /^(\d\d:\d\d:\d\d,\d{3}) --> /gm).map(seconds)
@@ -78,9 +87,13 @@ for (const folder of readdirSync('content', { withFileTypes: true })) {
 
   // 只提取独立的 HTML 注释，避免把代码示例中的时间标记当成跳转按钮。
   const tokens = new Marked().lexer(read(source + 'article.md'))
-  const times = tokens.filter(t => t.type === 'html')
-    .map(t => t.text.trim().match(/^<!--\s*(?:lab\s+)?(\d\d:[0-5]\d)\s*-->$/)?.[1])
-    .filter(Boolean).map(seconds)
+  const marks = tokens.filter(t => t.type === 'html')
+    .map(t => t.text.trim().match(/^<!--\s*(?:lab\s+)?(\d\d:[0-5]\d(?:\.\d{3})?)\s*-->$/)?.[1])
+    .filter(Boolean)
+  for (const at of [...marks, ...e.chapters.map(([time]) => time)]) {
+    if (at.includes('.')) assert.ok(starts.includes(seconds(at)), '跳转应对齐字幕起点 ' + slug + ' ' + at)
+  }
+  const times = marks.map(seconds)
   assert.ok(times.every(t => t < duration), '正文时间超出视频 ' + slug)
   assert.deepEqual(values(html, /class="sync" data-sec="([^"]+)"/g).map(Number), times, '正文时间 ' + slug)
   assert.deepEqual(values(html, /data-from="([^"]+)"/g).map(Number), times, '目录时间 ' + slug)

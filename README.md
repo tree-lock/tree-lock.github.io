@@ -37,18 +37,18 @@ pnpm run preview
 
 <!-- player -->
 
-<!-- 00:25 -->
+<!-- 00:21.594 -->
 
 ## 打断时，三段声音走到了哪里？
 
 语音可能正在播放、已经入队，或仍在解码。
 
-<!-- lab 03:07 -->
+<!-- lab 02:46.768 -->
 ```
 
 - `<!-- player -->` 前面是导语，后面是正文。省略时播放器放在正文之前。每期最多使用一次。
-- 在正文标题前写 `<!-- MM:SS -->`，为这个标题添加回看按钮。时间要早于视频结束，可以与文章顺序不同。
-- `<!-- lab 03:07 -->` 在当前位置插入实验，并提供从 03:07 开始的回看按钮。只需实验时用 `<!-- lab -->`。没有实验时省略该标记和实验文件。
+- 在正文标题前写 `<!-- MM:SS -->`，为这个标题添加回看按钮。时间要早于视频结束，可以与文章顺序不同。视频章节和正文都支持 `MM:SS.mmm`，请直接采用 SRT 的句子起点。页面显示分、秒，实际跳转和目录联动保留毫秒。
+- `<!-- lab 02:46.768 -->` 在当前位置插入实验，点击实验下方的「02:46」会从第 166.768 秒回看两种结果。只需实验时用 `<!-- lab -->`。没有实验时省略该标记和实验文件。
 
 ### 在文中嵌入实验
 
@@ -58,9 +58,17 @@ pnpm run preview
 
 在 `episode.json` 中可用 `labTitle` 修改目录标题，用 `labAction` 修改播放器旁的实验入口，用 `labReplay` 修改回看按钮说明（默认「回看演示」）。第一期的 `legacyWatch` 和 `legacyLab` 专供已分享的旧网址跳转，新一期无需这两个字段。
 
+### 第一期的 A/B 试听与离线实验
+
+在[语音打断实验](https://tree-lock.github.io/posts/barge-in/#lab)点「试听 A」或「试听 B」听完整对话。可以先手动选择打断时刻，再听这次操作产生的播放顺序。试听时模拟时钟暂停，切回视频或拖动进度会停止试听。
+
+网页首次点击试听时才加载 `/media/barge-in/dialogue.wav`。文件里是成片用过的七句 AI 合成对白。构建与检查仅放行这一份核对过大小和 SHA-256 摘要的音频。不要把录音样本放进 `content/` 或 `static/`。
+
+修改第一期实验后，在仓库根目录运行 `node scripts/package-lab.mjs`，使用本机的 `zip` 命令重新生成 `content/barge-in/lab.zip`。然后按上文步骤构建并检查。解压[离线包](https://tree-lock.github.io/media/barge-in/lab.zip)后双击 `index.html` 即可试听，页面内嵌音频，不需要本地服务器。包内附实验源文件、说明和 TypeScript 测试。
+
 ## 发布视频与站点
 
-成片单独托管在 GitHub Releases，GitHub Pages 从 `main` 分支的 `/docs` 目录发布。**MP4 放在仓库外，录音样本和模型权重请始终保留在本地。** 第一期使用 [ep-01](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-01) 中的 `EP01-Barge-In-v3.mp4`，V2 作为无配乐存档保留。
+成片单独托管在 GitHub Releases，GitHub Pages 从 `main` 分支的 `/docs` 目录发布。**MP4 放在仓库外，录音样本和模型权重请始终保留在本地。** 第一期使用 [ep-01](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-01) 中的 `EP01-Barge-In-v4.mp4`，时长 4 分 02 秒。
 
 以第二期为例，用已登录的 GitHub CLI 创建 Release 并附上成片。文件名及大小写须与 `episode.json` 的 `video` 一致。
 

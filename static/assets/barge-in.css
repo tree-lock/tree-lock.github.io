@@ -29,7 +29,6 @@
 .lab :is(.lab-titlebar, .scenario) { flex-wrap: wrap }
 .lab #lab-title { margin: 0; font: 700 17px/1.5 var(--font-sans); letter-spacing: 0 }
 .lab small { color: var(--quiet); font-size: 12px; font-weight: 500 }
-.lab #lab-title small { margin-left: 5px }
 .lab button {
   border: 1px solid var(--chip-line);
   background: var(--chip-bg);
@@ -58,7 +57,7 @@
 .lab :is(.arrow, .dim, .muted) { color: var(--quiet); font-weight: 500 }
 .lab .time { font: 600 13px var(--mono); white-space: nowrap; color: var(--body) }
 .lab #scrub { cursor: pointer; margin: 0; flex: 1; min-width: 0; accent-color: var(--sea-ink); height: 24px }
-.lab .marks { margin-bottom: 8px; gap: 0 }
+.lab .marks { gap: 0 }
 .lab .marks button { font-size: 13px; font-weight: 500; padding: 4px 0; border: 0; background: none; color: var(--quiet) }
 .lab .marks button:is(:hover:enabled, [aria-current=true]) { color: var(--sea-ink); font-weight: 700 }
 .lab .marks span { font: 12px var(--mono); margin-right: 6px }
@@ -77,8 +76,66 @@
   .lab .body { display: contents }
 }
 .lab #full { --accent: var(--ocean); --light: var(--segment-new) }
-.lab h4 { margin: 0 0 12px; font-size: 16px }
+.lab #voice-caption {
+  margin: 0 0 10px;
+  min-height: 21px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.lab #voice-caption.speaking { color: var(--sea-ink); font-weight: 650 }
+.lab .strategy-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.lab h4 { margin: 0; font-size: 16px }
 .lab h4 span { width: 24px; border-radius: 6px; text-align: center; color: var(--accent); background: var(--light); font: 700 14px/24px var(--mono) }
+.lab .listen-voice {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-width: 85px;
+  font-size: 13px;
+  font-weight: 700;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--foam);
+}
+.lab .listen-voice::before {
+  content: "";
+  width: 10px;
+  height: 11px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.lab .listen-voice:hover, .lab .audition .listen-voice { background: var(--sea-ink) }
+.lab .audition .listen-voice::before { clip-path: none; height: 10px; border-radius: 2px }
+.lab .audition { border-color: var(--accent) }
+.lab .audition .body { display: none }
+.lab .dialogue {
+  display: grid;
+  grid-row: span 5;
+  align-content: start;
+  gap: 4px;
+}
+.lab .speech {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  color: var(--body);
+}
+.lab .speech b { min-width: 68px; font: 600 12px/1.5 var(--mono) }
+.lab .speech[aria-current=true] {
+  color: var(--sea-ink);
+  font-weight: 700;
+  background: var(--light);
+  box-shadow: inset 3px 0 var(--accent);
+}
 .lab .screen { background: var(--sand); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px }
 .lab .screen strong { font-size: 18px; color: inherit }
 .lab .mono { margin-right: 9px; font: 650 13px var(--mono) }
@@ -123,8 +180,12 @@
   .lab .marks span { display: none }
   .lab .cols { column-gap: 8px }
   .lab .strategy { padding: 8px }
-  .lab h4 { font-size: 14px; gap: 6px; margin-bottom: 8px }
+  .lab .strategy-head { flex-direction: column; align-items: stretch; margin-bottom: 8px }
+  .lab h4 { font-size: 14px; gap: 6px }
   .lab h4 span { width: 21px; font-size: 12px; line-height: 21px }
+  .lab .speech { flex-direction: column; gap: 0; padding: 4px 7px; font-size: 13px }
+  .lab .speech b { min-width: 0; font-size: 11px }
+  .lab #voice-caption { font-size: 12px; margin-bottom: 8px }
   .lab .screen { padding: 8px }
   .lab .screen .mono { display: block; font-size: 12px }
   .lab .song { min-height: 40px }
@@ -142,7 +203,6 @@
 }
 @container lab (max-width: 365px) {
   .lab #lab-title { font-size: 15px }
-  .lab #lab-title small { display: block; margin-left: 0 }
   .lab .modes button { padding-inline: 6px; font-size: 12px }
   .lab .marks button { font-size: 12px }
   .lab .questions { font-size: 13px; gap: 5px }

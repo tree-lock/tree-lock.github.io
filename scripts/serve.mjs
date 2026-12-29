@@ -7,7 +7,7 @@ const types = {
  '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
  '.srt':'text/plain; charset=utf-8','.vtt':'text/vtt; charset=utf-8','.ts':'text/plain; charset=utf-8',
  '.xml':'application/xml; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg',
- '.webp':'image/webp','.woff2':'font/woff2','.zip':'application/zip'
+ '.webp':'image/webp','.woff2':'font/woff2','.zip':'application/zip','.wav':'audio/wav'
 }
 createServer(async (req,res) => {
  try {

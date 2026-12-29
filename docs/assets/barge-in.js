@@ -1,4 +1,4 @@
-// 模拟时钟只处理文本分片，不采集语音。时间线与实验源码 barge-in.ts 一致。
+// 模拟时钟只处理文本分片，试听按相同轨迹播放预录对话，不采集语音。
 const AUTO = 2400
 const MANUAL_LIMIT = 3200
 const LATE = 4200
@@ -129,23 +129,151 @@ function at(trace, time) {
 
 const lab = document.getElementById('lab')
 const $ = id => lab.querySelector('#'+id)
-function interact() {
+function interact(event) {
+  const button = event.target.closest('button, input')
+  if (!button) return
+  if (!button.classList.contains('listen-voice')) stopVoice()
   lab.dispatchEvent(new CustomEvent('lab:interact', { bubbles: true }))
 }
-lab.addEventListener('click', event => {
-  if (event.target.closest('button, input')) interact()
-})
-lab.addEventListener('input', interact)
-lab.addEventListener('lab:pause', () => {
+lab.addEventListener('click', interact, true)
+lab.addEventListener('input', interact, true)
+function pauseLab() {
+  stopVoice()
   if (running) {
     freeze()
     render()
   }
-})
+}
+lab.addEventListener('lab:pause', pauseLab)
+window.addEventListener('pagehide', pauseLab)
 
 const seconds = value => (value / 1000).toFixed(2)
 const stages = ['before', 'switch', 'late', 'after']
 let traces, position = 0, cut = AUTO, manual = false, pressed = false, running = false, stamp = 0, frame = 0
+
+// 音频索引采用原声秒数，和为了观察分片而放慢的模拟时间轴分开计时。
+const clips = {
+  'user-1': [0, 1.866667],
+  '07-A': [1.946667, 1.09],
+  'user-2': [3.116667, 1.654167],
+  '07-B': [4.850833, 0.728],
+  '08-A': [5.658833, 1.238],
+  '07-C': [6.976833, 0.878],
+  '08-B': [7.934833, 0.995]
+}
+const caption = $('voice-caption')
+let audio, decoded, voice
+
+function voiceHint() {
+  caption.textContent = manual && !pressed
+    ? '尚未手动打断，试听按第 3.20 秒打断。'
+    : '第 '+seconds(cut)+' 秒打断，点「试听」听完整对话。'
+}
+
+async function loadDialogue() {
+  const url = new URL('../media/barge-in/dialogue.wav', import.meta.url)
+  const response = await fetch(url, { signal: AbortSignal.timeout(20000) })
+  if (!response.ok) throw Error('无法获取对话音频')
+  return audio.decodeAudioData(await response.arrayBuffer())
+}
+
+function stopVoice() {
+  if (!voice) return
+  const { nodes, card, panel, button, name } = voice
+  voice = null
+  for (const node of nodes) {
+    node.onended = null
+    node.stop()
+    node.disconnect()
+  }
+  panel.remove()
+  card.classList.remove('audition')
+  button.textContent = '试听 '+name
+  caption.classList.remove('speaking')
+  voiceHint()
+}
+
+async function listen(index, button) {
+  const previous = voice?.button
+  stopVoice()
+  if (previous === button) return
+  freeze()
+  render()
+  const card = button.closest('.strategy')
+  const name = index === 0 ? 'A' : 'B'
+  const panel = document.createElement('div')
+  panel.className = 'dialogue'
+  const task = { name, button, card, panel, nodes: [] }
+  voice = task
+  // 07-A 在用户插话前已开始播放。A 组的播放记录也包括这段尾音，不能重复播。
+  const order = [
+    { key: 'user-1', text: '深圳明天天气怎么样？' },
+    { key: '07-A', text: '深圳明天' },
+    { key: 'user-2', text: '等等，我问的是广州。' },
+    ...at(traces[index], END).heard.filter(clip => clip.key !== '07-A')
+  ]
+  const lines = order.map(({ key, text }) => {
+    const row = document.createElement('div')
+    row.className = 'speech'
+    row.dataset.clip = key
+    const role = document.createElement('b')
+    const speaker = key.startsWith('user-') ? '用户' : 'AI'
+    role.textContent = speaker === '用户' ? speaker : 'AI '+key
+    if (speaker === 'AI') role.className = key.startsWith('07') ? 'old' : 'new'
+    row.append(role, text)
+    panel.append(row)
+    return { row, speaker, text, key }
+  })
+  button.textContent = '停止 '+name
+  card.classList.add('audition')
+  card.append(panel)
+  caption.classList.add('speaking')
+  caption.textContent = '正在准备 '+name+' 组对话…'
+  function highlight(i) {
+    lines[i - 1]?.row.removeAttribute('aria-current')
+    const { row, speaker, text } = lines[i]
+    row.setAttribute('aria-current', 'true')
+    caption.textContent = '试听 '+name+' · '+speaker+'「'+text+'」'
+  }
+  try {
+    // 只在点击时解锁音频并按需加载。切组、停播、切回视频后，旧请求不能再发声。
+    if (!audio || audio.state === 'closed') audio = new AudioContext()
+    decoded ??= loadDialogue().catch(error => {
+      decoded = null
+      throw error
+    })
+    const [buffer] = await Promise.all([decoded, audio.resume()])
+    if (voice !== task) return
+    let when = audio.currentTime + 0.03
+    lines.forEach(({ key }, i) => {
+      const [offset, duration] = clips[key]
+      const node = audio.createBufferSource()
+      node.buffer = buffer
+      node.connect(audio.destination)
+      node.onended = () => {
+        if (voice !== task) return
+        if (i + 1 < lines.length) highlight(i + 1)
+        else {
+          stopVoice()
+          caption.textContent = index === 0
+            ? 'A 组混入了「多云」和「有阵雨」。'
+            : 'B 组只播出了「广州明天，晴朗」。'
+        }
+      }
+      node.start(when, offset, duration)
+      task.nodes.push(node)
+      when += duration
+    })
+    highlight(0)
+  } catch {
+    if (voice !== task) return
+    stopVoice()
+    caption.textContent = '对话暂时无法播放，请再点「试听」重试。'
+  }
+}
+$('listen-a').onclick = event => listen(0, event.currentTarget)
+$('listen-b').onclick = event => listen(1, event.currentTarget)
+
 const cards = ['weak','full'].map(name => {
   const body = $(name).querySelector('.body')
   body.innerHTML = '<div class="screen"><div class="spread"><div class="song"></div><small>播放中</small></div><div class="wave" aria-hidden="true"></div></div>' +
@@ -170,7 +298,7 @@ const cards = ['weak','full'].map(name => {
       const tone = c ? c.turn === 7 ? 'old' : 'new' : 'muted'
       const pieces = list => list.map(p => '<span class="piece '+ (p.turn === 7 ? 'old' : 'new') +'"><i>'+p.key+'</i>'+p.text+'</span>').join('')
       find('song').innerHTML = c ? '<div class="'+tone+'"><span class="mono">'+c.key+'</span><strong>'+c.text+'</strong></div>' : '<strong>'+(f.decoding.length || !f.heard.length ? '等待新回复' : '播放结束')+'</strong>'
-      label.textContent = c ? '播放中' : ''
+      label.textContent = c ? '模拟播出' : ''
       wave.className = 'wave '+tone
       find('waiting').innerHTML = pieces(f.queued) || (f.canceled && !f.heard.length ? '已清空' : '空')
       find('decoding').innerHTML = pieces(f.decoding) || '无'
@@ -244,6 +372,7 @@ async function restart(byHand, autoplay = true) {
   pressed = false
   cut = manual ? MANUAL_LIMIT : AUTO
   position = 0
+  voiceHint()
   traces = await Promise.all([buildTrace(false,cut),buildTrace(true,cut)])
   if (autoplay) resume()
   else render()
@@ -258,6 +387,7 @@ $('interrupt').onclick = async () => {
   freeze()
   manual = pressed = true
   cut = position
+  voiceHint()
   traces = await Promise.all([buildTrace(false,cut),buildTrace(true,cut)])
   resume()
 }

@@ -7,6 +7,7 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import javascript from 'highlight.js/lib/languages/javascript'
 import css from 'highlight.js/lib/languages/css'
 import bash from 'highlight.js/lib/languages/bash'
+import { audioFile, dialoguePath, readDialogue } from './package-lab.mjs'
 
 const site = 'https://tree-lock.github.io'
 const repo = 'https://github.com/tree-lock/tree-lock.github.io'
@@ -14,7 +15,8 @@ const siteName = 'TreeZLock'
 const homeTitle = '前端场景解决方案合集'
 const homeIntro = '用视频、代码和交互实验，记录 AI 应用与前端工程中的问题和解法。'
 const read = f => readFileSync(f, 'utf8').trim()
-const asset = file => '/assets/'+file+'?v='+createHash('sha256').update(readFileSync('static/assets/'+file)).digest('hex').slice(0,10)
+const versioned = (root, path) => path+'?v='+createHash('sha256').update(readFileSync(root+path)).digest('hex').slice(0,10)
+const asset = file => versioned('static','/assets/'+file)
 const output = (path, value) => {
   mkdirSync(dirname('docs' + path), {recursive:true})
   writeFileSync('docs' + path, value + '\n')
@@ -23,6 +25,7 @@ const escape = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').r
 const pad = n => String(n).padStart(2,'0')
 const seconds = stamp => stamp.replace(',', '.').split(':').reduce((a,b) => a * 60 + Number(b),0)
 const stamp = sec => pad(Math.floor(sec/60))+':'+pad(Math.floor(sec%60))
+const validTime = /^\d\d:[0-5]\d(?:\.\d{3})?$/
 const icons = {
   play:'<path d="M8 5.5v13L19 12z" fill="currentColor"/>',
   video:'<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10.5 9.2v5.6L15 12z" fill="currentColor" stroke-width="1.2"/>',
@@ -71,7 +74,7 @@ for (const folder of files) {
   const e = JSON.parse(read(directory+'episode.json'))
   if (e.draft) continue
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !Number.isInteger(e.episode) || !/^[\w.-]+\.mp4$/.test(e.video) || !/^[\w.-]+$/.test(e.release)) throw Error('校验期号或文件名 '+slug)
-  if (!e.chapters?.length || seconds(e.chapters[0][0])!==0 || !seconds(e.duration) || e.chapters.some(([at],i) => !Number.isFinite(seconds(at)) || seconds(at)>=seconds(e.duration) || (i && seconds(at)<=seconds(e.chapters[i-1][0])))) throw Error('请核对章节时间 '+slug)
+  if (!e.chapters?.length || seconds(e.chapters[0][0])!==0 || !seconds(e.duration) || e.chapters.some(([at],i) => !validTime.test(at) || seconds(at)>=seconds(e.duration) || (i && seconds(at)<=seconds(e.chapters[i-1][0])))) throw Error('请核对章节时间 '+slug)
   if (entries.some(v=>v.episode===e.episode)) throw Error('期号重复')
   if (e.legacyLab && !/^\/lab\/(?:[a-z0-9-]+\/)?$/.test(e.legacyLab)) throw Error('实验地址格式有误')
   if (!/^[\w-]+\.(png|jpg|webp)$/.test(e.poster)) throw Error('缺少封面文件名')
@@ -93,13 +96,15 @@ for (const folder of files) {
   const cover=existsSync(directory+'cover.html') ? read(directory+'cover.html') : ''
   if (lab && (!lab.includes('id="lab"') || !existsSync('static/assets/'+slug+'.css') || !existsSync('static/assets/'+slug+'.js'))) throw Error('请核对实验组件与资源 '+slug)
   mkdirSync('docs'+assets,{recursive:true})
+  if (slug === 'barge-in' && lab) writeFileSync('docs/'+dialoguePath, readDialogue())
   for (const f of [e.poster, 'zh-CN.srt',...(labZip?['lab.zip']:[])]) cpSync(directory+f,'docs'+assets+f)
   output(assets+'zh-CN.vtt','WEBVTT\n\n'+raw.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g,'$1.$2'))
-  entries.push({...e, lab, cover, labZip, post, watch, video, assets, slug, poster:assets+e.poster, article:article.slice(article.indexOf('\n')).trim(), cues})
+  const media = file => versioned('docs',assets+file)
+  entries.push({...e, lab, cover, labZip, post, watch, video, media, slug, poster:media(e.poster), article:article.slice(article.indexOf('\n')).trim(), cues})
 }
 entries.sort((a,b)=>b.episode-a.episode)
 if (!entries.length) throw Error('至少保留一期已发布内容')
-cpSync('static','docs',{recursive:true})
+cpSync('static','docs',{recursive:true,filter:file=>!audioFile.test(file)})
 for (const name of ['manrope','fraunces']) {
   const folder='node_modules/@fontsource-variable/'+name+'/'
   cpSync(folder+'files/'+name+'-latin-wght-normal.woff2','docs/assets/'+name+'.woff2')
@@ -114,19 +119,20 @@ function renderMarkdown(e) {
   let section=0, pending=''
   function syncButton(at, text) {
     if(!at) return ''
-    if(!/^\d{2}:[0-5]\d$/.test(at) || seconds(at)>=seconds(e.duration)) throw Error('无效的视频时间 '+at)
-    return `<button type="button" class="sync" data-sec="${seconds(at)}" aria-label="从 ${at} 播放${escape(text)}" title="播放对应视频">${icon('play',14)}${at}</button>`
+    if(!validTime.test(at) || seconds(at)>=seconds(e.duration)) throw Error('无效的视频时间 '+at)
+    const label = stamp(seconds(at))
+    return `<button type="button" class="sync" data-sec="${seconds(at)}" aria-label="从 ${label} 播放${escape(text)}" title="播放对应视频">${icon('play',14)}${label}</button>`
   }
   renderer.html=function(token) {
     // 独立的 Markdown 注释用于安排实验和视频时间，代码块中的注释不参与解析。
     const spec=token.text.trim()
-    const timestamp=spec.match(/^<!--\s*(\d\d:\d\d)\s*-->$/)
+    const timestamp=spec.match(/^<!--\s*(\d\d:\d\d(?:\.\d+)?)\s*-->$/)
     if(timestamp) {
       if(pending) throw Error('重复标记视频位置 '+e.slug)
       pending=timestamp[1]
       return ''
     }
-    const lab=spec.match(/^<!--\s*lab(?:\s+(\d\d:\d\d))?\s*-->$/)
+    const lab=spec.match(/^<!--\s*lab(?:\s+(\d\d:\d\d(?:\.\d+)?))?\s*-->$/)
     if(!lab) return Renderer.prototype.html.call(this,token)
     if(!e.lab || toc.some(t=>t.id==='lab')) throw Error('实验组件缺失或重复 '+e.slug)
     const text=e.labTitle||'交互实验'
@@ -168,12 +174,12 @@ function row(e) {
   </a>`
 }
 function player(e,toc) {
-  const chapters=e.chapters.map(([at,label])=>`<button type="button" class="jump chapter" data-sec="${seconds(at)}"><time>${at}</time><span>${escape(label)}</span></button>`).join('')
+  const chapters=e.chapters.map(([at,label])=>`<button type="button" class="jump chapter" data-sec="${seconds(at)}"><time>${stamp(seconds(at))}</time><span>${escape(label)}</span></button>`).join('')
   const transcript=e.cues.map(c=>`<button type="button" class="jump cue" data-sec="${c.from}"><time>${stamp(c.from)}</time><span>${escape(c.text)}</span></button>`).join('')
   const first=toc[0] || {id:'text',text:'继续阅读'}
   return `<div id="player" class="media island-shell">
     <div class="player-grid">
-      <div class="player"><video id="video" playsinline preload="none" controls poster="${e.poster}" aria-label="${escape(e.title)}" src="${e.video}"><track kind="captions" label="简体中文" srclang="zh" src="${e.assets}zh-CN.vtt"></video>
+      <div class="player"><video id="video" playsinline preload="none" controls poster="${e.poster}" aria-label="${escape(e.title)}" src="${e.video}"><track kind="captions" label="简体中文" srclang="zh" src="${e.media('zh-CN.vtt')}"></video>
         <p class="failure" hidden>视频暂时无法播放。<a href="${e.video}">下载 MP4</a> 或 <a href="#text">继续阅读</a></p>
       </div>
       <div class="chapters">
@@ -216,7 +222,7 @@ for(const e of entries) {
       <div class="article-grid">
         ${contents(toc)}
         <div id="text" class="prose">${html}
-          <div class="downloads"><a href="${e.video}">${icon('down',15)} 下载视频</a><a download href="${e.assets}zh-CN.srt">字幕</a>${e.labZip?'<a download href="'+e.assets+'lab.zip">实验源码</a>':''}<a href="${repo}/blob/main/content/${e.slug}/article.md">Markdown ${icon('external',13)}</a></div>
+          <div class="downloads"><a href="${e.video}">${icon('down',15)} 下载视频</a><a download href="${e.media('zh-CN.srt')}">字幕</a>${e.labZip?'<a download href="'+e.media('lab.zip')+'">实验源码</a>':''}<a href="${repo}/blob/main/content/${e.slug}/article.md">Markdown ${icon('external',13)}</a></div>
           <p class="note">${escape(e.credit||'旁白使用作者本人授权的 AI 合成音色。')}</p>
         </div>
       </div>
