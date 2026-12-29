@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'">
+<title>一句话没说完 · AI 语音打断实验</title>
+<script>
+(() => {
+  const os = matchMedia('(prefers-color-scheme: dark)')
+  function syncTheme() {
+    let mode = 'auto'
+    try {
+      mode = localStorage.getItem('theme')
+    } catch {
+      // 浏览器禁用存储时跟随系统主题。
+    }
+    const dark = mode === 'dark' || (mode !== 'light' && os.matches)
+    document.documentElement.classList.toggle('dark', dark)
+  }
+  syncTheme()
+  os.addEventListener('change', syncTheme)
+  window.addEventListener('storage', syncTheme)
+  window.addEventListener('pageshow', syncTheme)
+})()
+</script>
+<style>
+* { box-sizing: border-box }
+:root {
+  --sea-ink: #09090b;
+  --sea-ink-soft: #71717a;
+  --lagoon: #18181b;
+  --lagoon-deep: #27272a;
+  --sand: #fafafa;
+  --foam: #ffffff;
+  --surface: rgba(255, 255, 255, 0.92);
+  --surface-strong: #ffffff;
+  --line: #e4e4e7;
+  --bg-base: #fafafa;
+  --chip-bg: #ffffff;
+  --chip-line: #e4e4e7;
+  --link-bg-hover: #f4f4f5;
+  --hero-a: rgba(9, 9, 11, 0.04);
+  --hero-b: rgba(9, 9, 11, 0.03);
+  --shadow-island: 0 1px 2px rgba(9, 9, 11, 0.04);
+  color-scheme: light;
+  --font-sans: "Manrope",ui-sans-serif,system-ui,"PingFang SC","Microsoft Yahei",sans-serif;
+  --mono: ui-monospace,"SFMono-Regular",Consolas,monospace;
+  --ocean: #1557a4;
+  --orange: #a43e18;
+  --segment-old: #fff3eb;
+  --segment-new: #edf5ff;
+  --line-old: #f4d8c5;
+  --line-new: #cedfff;
+  font: 15px/1.55 var(--font-sans);
+  font-variant-numeric: tabular-nums
+}
+html.dark {
+  --sea-ink: #fafafa;
+  --sea-ink-soft: #a1a1aa;
+  --lagoon: #e4e4e7;
+  --lagoon-deep: #d4d4d8;
+  --sand: #18181b;
+  --foam: #09090b;
+  --surface: rgba(24, 24, 27, 0.72);
+  --surface-strong: rgba(24, 24, 27, 0.94);
+  --line: rgba(255, 255, 255, 0.1);
+  --bg-base: #09090b;
+  --chip-bg: rgba(24, 24, 27, 0.92);
+  --chip-line: rgba(255, 255, 255, 0.12);
+  --link-bg-hover: rgba(39, 39, 42, 0.85);
+  --hero-a: rgba(250, 250, 250, 0.04);
+  --hero-b: rgba(250, 250, 250, 0.03);
+  --shadow-island: 0 1px 2px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+  --ocean: #87c7ff;
+  --orange: #ffac7c;
+  --segment-old: #36251f;
+  --segment-new: #17293d;
+  --line-old: #634030;
+  --line-new: #2d5078;
+}
+body {
+  margin: 0;
+  color: var(--sea-ink);
+  font-family: var(--font-sans);
+  background-color: var(--bg-base);
+  background:
+    radial-gradient(900px 520px at -6% -8%, var(--hero-a), transparent 55%),
+    radial-gradient(880px 520px at 108% -6%, var(--hero-b), transparent 58%),
+    var(--bg-base);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.5;
+  background: radial-gradient(
+    circle at 50% 0%,
+    color-mix(in oklab, var(--foam) 88%, var(--sand)),
+    transparent 55%
+  );
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.35;
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--line) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--line) 40%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(circle at 50% 28%, black, transparent 72%);
+}
+
+body,h1,h2,p { margin: 0 }
+main { width: min(1080px,calc(100% - 2rem)); margin: auto; padding-bottom: 34px }
+header,nav,.spread,.tag,.controls,.head,.unit,.time,.marks,.modes,.phase,.status,.questions,.head h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px
+}
+header,nav,.spread,.head,.marks,.status { justify-content: space-between }
+nav.links { min-height: 62px; gap: 24px; margin-bottom: 30px; border-bottom: 1px solid var(--line) }
+.links a { color: var(--sea-ink-soft); text-decoration: none; font-size: 14px; font-weight: 600; line-height: 40px }
+.links a:first-child { margin-right: auto; color: var(--sea-ink) }
+.links a:first-child::before { content: "←"; padding-right: 8px; color: var(--lagoon); font-size: 17px }
+.links a[download] { color: var(--lagoon-deep) }
+.links a:hover { color: var(--lagoon-deep); text-decoration: underline; text-underline-offset: .25em }
+h1 { font-size: clamp(23px,3vw,36px); line-height: 1.27; letter-spacing: -.038em }
+h2 { font-size: clamp(17px,2vw,21px) }
+small,.tag,.controls,.phase,.marks,.unit,.status { font-size: 13px; color: var(--sea-ink-soft) }
+.tag { color: var(--sea-ink-soft); margin-bottom: 10px; font-weight: 700; letter-spacing: .12em }
+.tag svg { width: 27px; height: 18px }
+.muted { color: var(--sea-ink-soft) }
+.mono,time,code,.piece i,b { font: 500 13px/1.5 var(--mono); font-variant-numeric: tabular-nums }
+button,input,summary { cursor: pointer }
+button {
+  border-radius: 9px;
+  border: 1px solid var(--chip-line);
+  background: var(--chip-bg);
+  color: inherit;
+  font: inherit;
+  line-height: 1.35;
+  font-weight: 550;
+  min-height: 42px;
+  padding: 8px 15px;
+  white-space: nowrap
+}
+button:hover { background: var(--link-bg-hover); border-color: var(--sea-ink-soft) }
+button:disabled { opacity: .55; cursor: default }
+button:active { transform: translateY(1px) }
+:focus-visible { outline: 2px solid var(--lagoon); outline-offset: 3px }
+.primary { background: var(--lagoon); color: var(--foam); border-color: transparent; font-weight: 700 }
+.primary:hover { background: var(--lagoon-deep); border-color: transparent }
+.controls { gap: 8px; color: var(--sea-ink); font-size: 14px }
+.modes { gap: 2px; background: var(--link-bg-hover); padding: 3px; border-radius: 9px }
+.modes button { background: transparent; border: 1px solid transparent; min-height: 32px; padding: 5px 10px; color: var(--sea-ink-soft); font-size: 13px; border-radius: 7px }
+.modes [aria-pressed=true] { background: var(--chip-bg); color: var(--lagoon-deep); border-color: var(--chip-line); font-weight: 700 }
+nav.scenario { margin: 25px 0 15px; flex-wrap: wrap }
+.questions { gap: 14px; flex-wrap: wrap }
+.questions strong { font-size: clamp(14px,1.65vw,18px); letter-spacing: .01em }
+.questions b { border: 1px solid currentColor; border-radius: 6px; display: inline-block; font: bold 13px var(--mono); padding: 3px 6px; margin-right: 8px }
+.old { color: var(--orange) }
+.new,.ok { color: var(--ocean) }
+.dim { color: var(--sea-ink-soft); font-weight: 500 }
+.arrow { color: var(--sea-ink-soft); font-size: 20px }
+.time { gap: 14px }
+.time time { white-space: nowrap; color: var(--lagoon-deep); font-weight: 650; font-size: 14px }
+#scrub { width: 100%; margin: 0; accent-color: var(--lagoon); height: 24px }
+.marks { margin: 3px 0 16px; gap: 0 }
+.marks button { border: 0; background: none; color: var(--sea-ink-soft); min-height: 33px; padding: 3px 0; font-size: 13px }
+.marks button:hover,.marks button[aria-current=true] { color: var(--lagoon-deep); font-weight: 700 }
+.marks span { font-family: var(--mono); margin-right: 6px; font-size: 12px }
+.markline { flex: 1; height: 1px; background: var(--line); margin: 0 14px }
+.cols { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px }
+article { border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(165deg,var(--surface-strong),var(--surface)); box-shadow: var(--shadow-island); --accent: var(--orange); --light: var(--segment-old) }
+article.safe { --accent: var(--ocean); --light: var(--segment-new) }
+.head { padding: 16px 20px; border-bottom: 1px solid var(--line) }
+.led { color: var(--accent); background: var(--light); font: 700 14px/27px var(--mono); width: 27px; text-align: center; border-radius: 7px }
+.head code { font-size: 12px; color: var(--sea-ink-soft) }
+.body { padding: 16px 20px }
+.screen { padding: 14px 16px; background: var(--sand); border-radius: 11px; min-height: 95px; margin-bottom: 12px }
+.screen strong { font-size: 21px }
+.screen .mono { font-weight: bold; font-size: 14px; margin-right: 11px }
+.wave { display: flex; align-items: center; gap: 3px; width: 100%; height: 29px; margin-top: 9px }
+.wave.old { color: var(--orange) }
+.wave.new { color: var(--ocean) }
+.wave i { height: var(--h); background: currentColor; flex: 1; min-width: 1px; border-radius: 2px; opacity: .26 }
+.wave i.on { opacity: 1 }
+.unit { min-height: 43px; gap: 12px }
+.label { flex-shrink: 0; width: 55px }
+.chunks { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; align-items: center }
+.piece { display: inline-flex; min-width: 0; align-items: center; gap: 5px; border-radius: 6px; padding: 4px 7px; white-space: nowrap; font-size: 13px; font-weight: 550; border: 1px solid }
+.piece.old { background: var(--segment-old); border-color: var(--line-old) }
+.piece.new { background: var(--segment-new); border-color: var(--line-new) }
+.piece i { font-size: 12px; font-weight: 650 }
+.result { border-top: 1px solid var(--line); padding-top: 11px; margin-top: 8px; min-height: 109px }
+.result .chunks { margin-top: 9px }
+.status { font-weight: 550 }
+.outcome { color: var(--accent); font-weight: 650 }
+aside { border: 1px solid var(--line); padding: 11px 16px; background: var(--surface); border-radius: 12px; box-shadow: var(--shadow-island); margin-top: 18px }
+.phase { color: var(--lagoon-deep); font-size: 14px; font-weight: 700; margin-bottom: 2px }
+#caption { font-size: 14px; color: var(--lagoon-deep) }
+details { margin-top: 18px }
+summary { font-size: 14px; width: fit-content; color: var(--lagoon-deep); font-weight: 600 }
+details .cols { margin: 12px 0 }
+pre { margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--chip-bg); overflow: auto; font: 13px/1.6 var(--mono) }
+footer { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 12px; color: var(--sea-ink-soft) }
+@media (max-width: 890px) {
+  nav.links { margin-bottom: 22px }
+  header { align-items: flex-start; flex-direction: column; gap: 15px }
+  .head code { display: none }
+  .body,.head { padding: 14px }
+  .unit { gap: 6px }
+  .piece { font-size: 12px; padding: 4px 6px }
+  .piece i { font-size: 11px }
+  .cols { gap: 10px }
+  .controls { width: 100% }
+  .controls .primary,.modes { margin-left: auto }
+  nav.scenario { margin: 18px 0 10px }
+}
+@media (max-width: 700px) {
+  nav.links { min-height: 49px; gap: 16px; margin-bottom: 15px }
+  .links a { font-size: 13px }
+  .marks span { display: none }
+  .markline { margin: 0 7px }
+  .marks button { font-size: 12px }
+  .questions { gap: 8px }
+  .questions b { margin-right: 4px; font-size: 11px; padding: 2px 3px }
+  .modes { margin-left: 0 }
+  .cols { gap: 8px }
+  .body,.head { padding: 10px }
+  .head h2 { font-size: 15px; gap: 6px }
+  .led { font-size: 12px; width: 22px; line-height: 22px }
+  .screen { min-height: 84px; padding: 9px }
+  .screen .mono { font-size: 12px; margin-right: 0; display: block }
+  .screen .song { min-height: 45px }
+  .screen strong { font-size: 17px }
+  .screen small { display: none }
+  .wave { gap: 2px; height: 21px; margin-top: 5px }
+  .unit { flex-direction: column; align-items: flex-start; min-height: 54px; gap: 3px }
+  .unit:has(.waiting) { min-height: 92px }
+  .unit .chunks { align-content: flex-start; gap: 2px }
+  .label,.status { font-size: 12px }
+  .status { align-items: flex-start; flex-direction: column; gap: 4px }
+  .piece { padding: 3px 5px }
+  .piece i { font-size: 11px }
+  .result { min-height: 200px; padding-top: 8px; margin-top: 0 }
+  .result .chunks { gap: 3px }
+  .result .piece { padding: 2px 5px; width: 100% }
+  .head { flex-wrap: wrap; gap: 3px }
+  .unit .piece { font-size: 11px; padding: 2px 4px }
+  .unit .piece i { font-size: 10px }
+  .controls button { padding: 7px 12px }
+  .controls { gap: 6px }
+  .modes button { padding: 4px 9px }
+  pre { font-size: 12px; padding: 10px }
+  details .cols { display: block }
+  pre+pre { margin-top: 8px }
+  .phase,#caption { font-size: 13px }
+  aside { padding: 8px 11px }
+  .tag { font-size: 12px }
+}
+@media (max-width: 420px) {
+  .questions { flex-wrap: nowrap; gap: 5px }
+  .questions strong { font-size: 13px }
+  .head h2 { font-size: 14px }
+  .body,.head { padding: 8px }
+  .arrow { font-size: 15px }
+  .screen { padding: 7px }
+  .screen strong { font-size: 16px }
+  .result .piece { gap: 4px }
+  .wave { gap: 1px }
+  .marks { margin-bottom: 10px }
+  .controls button { padding: 7px 9px }
+  .controls .primary { font-size: 13px }
+  main { width: calc(100% - 20px) }
+}
+@media (max-width: 365px) {
+  h1 { font-size: clamp(17px,6vw,21px) }
+  nav.links { gap: 10px }
+  .links a { font-size: 12px }
+}
+@media (min-width: 891px) and (max-height: 850px) {
+  nav.links { min-height: 48px; margin-bottom: 17px }
+  nav.scenario { margin: 16px 0 10px }
+  .marks { margin-bottom: 12px }
+  .body,.head { padding: 12px 18px }
+  .unit { min-height: 39px }
+  aside { margin-top: 12px }
+}
+</style>
+</head>
+<body>
+<main>
+<nav class="links" aria-label="页面导航">
+  <a href="/">返回首页</a>
+  <a href="/posts/barge-in/">阅读文章</a>
+  <a href="barge-in.ts" download>下载源码</a>
+</nav>
+<header>
+  <div>
+    <div class="tag"><svg viewBox="0 0 28 18" aria-hidden="true"><path d="M2 6v6M8 2v14M14 5v8M20 1v16M26 6v6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>语音打断实验　·　模拟分片，无音频</div>
+    <h1>改问广州，为什么还在说深圳？</h1>
+  </div>
+  <div class="controls"><button id="replay">↻ 重播</button><button id="pause">暂停</button><button class="primary" id="interrupt">改问广州</button></div>
+</header>
+<nav class="scenario" aria-label="演示模式">
+  <div class="questions"><strong id="first" class="old"><b>07</b>深圳明天天气怎么样？</strong><span class="arrow">→</span><strong id="second" class="new dim"><b>08</b>改问广州。</strong></div>
+  <div class="modes"><button id="auto" aria-pressed="true">自动演示</button><button id="manual" aria-pressed="false">手动打断</button></div>
+</nav>
+<div class="time"><time id="clock">0.00 s</time><input id="scrub" type="range" min="0" max="11300" step="10" value="0" aria-label="演示进度"><time id="end">11.30 s</time></div>
+<div class="marks" aria-label="跳转到关键时刻">
+  <button id="before"><span>00.00</span>深圳回复</button><div class="markline"></div>
+  <button id="switch"><span id="cut-time">02.40</span>用户打断</button><div class="markline"></div>
+  <button id="late"><span>04.20</span>回调迟到</button><div class="markline"></div>
+  <button id="after"><span>11.30</span>查看结果</button>
+</div>
+<div class="cols">
+  <article id="weak"><div class="head"><h2><span class="led">A</span>只取消请求</h2><code>abort()</code></div><div class="body"></div></article>
+  <article id="full" class="safe"><div class="head"><h2><span class="led">B</span>完整打断</h2><code>epoch + abort + stop + clear</code></div><div class="body"></div></article>
+</div>
+<aside aria-live="polite" aria-atomic="true"><div id="phase" class="phase"></div><p id="caption"></p></aside>
+<details>
+  <summary>查看 TypeScript 核心逻辑</summary>
+  <div class="cols">
+    <pre>// 切换问题时让旧轮次立即失效
+let epoch = 7
+function interrupt() {
+  epoch++
+  controller.abort()
+  player.stop()
+  queue.length = 0
+}
+// 开始下一轮前创建新控制器
+controller = new AbortController()</pre>
+    <pre>// 每轮开始时捕获 id
+const id = epoch
+async function onChunk(raw) {
+  const data = await decode(raw)
+  if (id !== epoch) return
+  queue.push({ id, data })
+}
+function play({ id, data }) {
+  if (id !== epoch) return
+  player.play(data)
+}</pre>
+  </div>
+  <p class="muted">完整组在解码完成后和实际播放前都检查轮次。仅取消组不更新轮次，已经交给解码器的任务不会随请求取消。</p>
+</details>
+<footer>离线模拟 · 天气为示例数据。分片条表示播放进度，不采集语音，也不访问网络。拖动时间轴或选择关键时刻可暂停查看。</footer>
+<noscript>请在支持 JavaScript 的现代浏览器中打开此实验。</noscript>
+</main>
+<script type="module">
+// BEGIN CORE
+// 双击 index.html 即可运行。执行 node barge-in.ts 可离线验证时间线。
+// 这是可重复的模拟时钟。分片只代表文本，不访问网络、麦克风或扬声器。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const AUTO = 2400
+export const MANUAL_LIMIT = 3200
+export const LATE = 4200
+export const END = 11300
+
+export async function buildTrace(full         , cut        )                   {
+  if (cut < 0 || cut > MANUAL_LIMIT || !Number.isFinite(cut)) throw new RangeError('打断时间超出范围')
+  let time = 0
+  const events                                      = []
+  const trace          = []
+  function later(delay        , run            ) {
+    events.push({ time: time + delay, run })
+  }
+
+  // 07-C 已进入不可取消的解码步骤，回调被延后。取消网络请求无法撤销此 Promise。
+  const decoding = new Set          ()
+  function decode(input          , latency        ) {
+    decoding.add(input)
+    return new Promise          (resolve => later(latency, () => {
+      decoding.delete(input)
+      resolve(input)
+    }))
+  }
+
+  let epoch = 7
+  let controller = new AbortController()
+  const queue         = []
+  const heard         = []
+  let interrupted = false
+  let late                = 'pending'
+  let canceled = false
+  const player = {
+    current: null                  ,
+    stop() { this.current = null },
+    play(clip      ) {
+      const playing = { ...clip, start: time }
+      this.current = playing
+      if (interrupted) heard.push(clip)
+      later(clip.duration, () => {
+        // 旧播放完成的回调也可能迟到，不能把新一轮的声音清掉。
+        if (this.current !== playing) return
+        this.current = null
+        playNext()
+      })
+    }
+  }
+
+  function interrupt() {
+    epoch++
+    controller.abort()
+    player.stop()
+    queue.length = 0
+  }
+
+  function playNext() {
+    if (player.current) return
+    const clip = queue.shift()
+    if (!clip) return
+    const id = clip.id
+    if (id !== epoch) { playNext(); return }
+    player.play(clip)
+  }
+
+  function startTurn(turn      ) {
+    // 在该轮开始时捕获代号。对照组只 abort，代号始终不变。
+    const id = epoch
+    const signal = controller.signal
+    function receive(delay        , letter        , text        , duration        , latency        ) {
+      later(delay, async () => {
+        if (signal.aborted) return
+        const key = '0' + turn + '-' + letter
+        const fragment = await decode({ key, turn, text, duration }, latency)
+        if (key === '07-C') late = id !== epoch ? 'ignored' : 'accepted'
+        if (id !== epoch) return
+        queue.push({ ...fragment, id })
+        playNext()
+      })
+    }
+    if (turn === 7) {
+      // 时间零点设在 A、B 已就绪，C 刚交给解码器的时刻。
+      receive(0, 'A', '深圳明天', 3600, 0)
+      receive(0, 'B', '多云', 1700, 0)
+      receive(0, 'C', '有阵雨', 1800, LATE)
+      signal.addEventListener('abort', () => { canceled = true }, { once: true })
+      // 尚未收到的数据会被网络取消信号拦住，两边都不应出现 D。
+      receive(4700, 'D', '未抵达的数据', 200, 0)
+    } else {
+      receive(500, 'A', '广州明天', 2100, 150)
+      receive(2450, 'B', '晴朗', 1600, 200)
+    }
+  }
+
+  startTurn(7)
+  // 等时间零点的解码回调就绪后再安排打断，手动在 0 秒触发也能复现。
+  later(0, () => later(cut, () => {
+    interrupted = true
+    if (full) {
+      interrupt()
+    } else {
+      controller.abort()
+      if (player.current) heard.push(player.current)
+    }
+    controller = new AbortController()
+    startTurn(8)
+  }))
+
+  while (events.length) {
+    events.sort((a, b) => a.time - b.time)
+    const event = events.shift()
+    time = event.time
+    event.run()
+    // 让该次虚拟时钟触发的解码续体先执行，再读取可见状态。
+    await Promise.resolve()
+    trace.push({ time, current: player.current, queued: queue.slice(),
+      decoding: [...decoding], heard: heard.slice(), late, canceled })
+  }
+  return trace
+}
+
+export function at(trace         , time        ) {
+  let chosen = trace[0]
+  for (const frame of trace) {
+    if (frame.time > time) break
+    chosen = frame
+  }
+  return chosen
+}
+
+export async function verify() {
+  function check(value         , label        ) {
+    if (!value) throw Error(label)
+  }
+  for (const cut of [0, 25, 1000, 1550, AUTO, MANUAL_LIMIT]) {
+    const left = await buildTrace(false, cut)
+    const right = await buildTrace(true, cut)
+    if (cut > 0) {
+      const before = at(right, cut - 1)
+      check(before.current?.key === '07-A' && before.queued[0]?.key === '07-B'
+        && before.decoding[0]?.key === '07-C', '打断前应有三个不同阶段的分片')
+    }
+    for (const trace of [left, right]) {
+      check(at(trace, cut).canceled, '必须取消原请求')
+      check(!trace.some(f => f.current?.key === '07-D' || f.queued.some(c => c.key === '07-D')), '未收到的请求不得抵达')
+      check(at(trace, LATE - 1).late === 'pending', '旧分片不能提前解码完成')
+      check(at(trace, END).current === null && !at(trace, END).queued.length, '结束时播放器和队列都应清空')
+    }
+    check(at(left, cut).current?.key === '07-A' && at(left, cut).queued[0].key === '07-B', '只取消时 A 继续播，B 留在队列')
+    check(!at(right, cut).current && !at(right, cut).queued.length, '完整打断必须立即停止并清空')
+    check(at(left, LATE).late === 'accepted' && at(right, LATE).late === 'ignored', '两侧应分别接收、丢弃迟到回调')
+    check(at(right, cut + 650).current?.key === '08-A', '新一轮应及时开始')
+    check(at(left, END).heard.filter(c => c.turn === 7).map(c => c.key).join() === '07-A,07-B,07-C', '对照组应留下旧回复')
+    check(at(right, END).heard.map(c => c.key).join() === '08-A,08-B', '完整组只播放新回复')
+    check(right.every(f => !f.canceled || ((!f.current || f.current.turn === 8) && f.queued.every(c => c.turn === 8))), '完整组任何时刻都不应重播旧分片')
+  }
+  return '通过 6 组打断时机的两种策略对照测试'
+}
+if (typeof document === 'undefined') verify().then(message => console.log(message))
+// END CORE
+const $ = id => document.getElementById(id)
+const seconds = value => (value / 1000).toFixed(2)
+const stages = ['before', 'switch', 'late', 'after']
+let traces, position = 0, cut = AUTO, manual = false, pressed = false, running = false, stamp = 0, frame = 0
+const cards = ['weak','full'].map((name, i) => {
+  const body = $(name).querySelector('.body')
+  body.innerHTML = '<div class="screen"><div class="spread"><div class="song"></div><small>播放中</small></div><div class="wave" aria-hidden="true"></div></div>' +
+    '<div class="unit"><div class="label">待播放</div><div class="chunks waiting"></div></div>' +
+    '<div class="unit"><div class="label">解码中</div><div class="chunks decoding"></div></div>' +
+    '<div class="unit"><div class="label">07-C</div><div class="callback"></div></div>' +
+    '<div class="result"><div class="status"><span>打断后播出的分片</span><span class="outcome"></span></div><div class="chunks heard"></div></div>'
+  const find = cls => body.querySelector('.'+cls)
+  const wave = find('wave')
+  const bars = Array.from({length:48}, (_,j) => {
+    const el = document.createElement('i')
+    const h = 15 + Math.abs(Math.sin(j*0.61) * Math.cos(j*0.16))*85
+    el.style.setProperty('--h',h+'%')
+    wave.append(el)
+    return el
+  })
+  const label = body.querySelector('small')
+  let previous
+  return f => {
+    const c = f.current
+    if (f !== previous) {
+      const tone = c ? c.turn === 7 ? 'old' : 'new' : 'muted'
+      const pieces = list => list.map(p => '<span class="piece '+ (p.turn === 7 ? 'old' : 'new') +'"><i>'+p.key+'</i>'+p.text+'</span>').join('')
+      find('song').innerHTML = c ? '<div class="'+tone+'"><span class="mono">'+c.key+'</span><strong>'+c.text+'</strong></div>' : '<strong>'+(f.decoding.length || !f.heard.length ? '等待新回复' : '播放结束')+'</strong>'
+      label.textContent = c ? '播放中' : ''
+      wave.className = 'wave '+tone
+      find('waiting').innerHTML = pieces(f.queued) || (f.canceled && !f.heard.length ? '已清空' : '空')
+      find('decoding').innerHTML = pieces(f.decoding) || '无'
+      find('callback').innerHTML = f.late === 'pending' ? '弱网延迟，等待回调' : f.late === 'accepted' ? '<span class="old">旧分片已入队</span>' : '<span class="ok">轮次不符，已丢弃</span>'
+      find('heard').innerHTML = pieces(f.heard) || '<small>'+(f.canceled ? '旧分片已停止' : '等候打断')+'</small>'
+      const leaks = f.heard.filter(c => c.turn === 7).length
+      find('outcome').textContent = f.canceled ? '混入 '+leaks+' 个旧分片' : ''
+      previous = f
+    }
+    const progress = c ? (position-c.start)/c.duration : 0
+    bars.forEach((bar,j) => {
+      bar.classList.toggle('on', j < progress * bars.length)
+      bar.style.transform = c ? 'none' : 'scaleY(.13)'
+    })
+  }
+})
+function message(title, copy) {
+  if ($('phase').textContent !== title) $('phase').textContent = title
+  if ($('caption').textContent !== copy) $('caption').textContent = copy
+}
+function render() {
+  const waiting = manual && !pressed
+  const limit = waiting ? MANUAL_LIMIT : END
+  const changed = !waiting && position >= cut
+  $('scrub').max = limit
+  $('scrub').value = position
+  $('clock').textContent = seconds(position)+' s'
+  $('end').textContent = seconds(limit)+' s'
+  $('first').classList.toggle('dim', changed)
+  $('second').classList.toggle('dim', !changed)
+  $('auto').setAttribute('aria-pressed', String(!manual))
+  $('manual').setAttribute('aria-pressed', String(manual))
+  $('cut-time').textContent = waiting ? '—' : seconds(cut).padStart(5,'0')
+  $('pause').textContent = running ? '暂停' : position >= limit ? '从头播放' : position === 0 ? '播放' : '继续'
+  $('interrupt').textContent = changed ? '亲自试一次' : '改问广州'
+  const phase = position >= END ? 3 : position >= LATE ? 2 : changed ? 1 : 0
+  stages.forEach((s,i) => {
+    $(s).setAttribute('aria-current',String(i === phase))
+    $(s).disabled = waiting && i !== 0
+  })
+  cards.forEach((draw,i) => draw(at(traces[i], waiting ? Math.min(position,cut-0.1) : position)))
+  if (waiting) message('手动模式 · 现在可以打断', '在 07-A 播放时点「改问广州」。可以先拖动进度，最晚会在 3.20 秒暂停等你。')
+  else if (!changed) message('打断前 · 同一句回复，三个阶段', '07-A 正在播放，07-B 已经排队，07-C 还在解码。将在 '+seconds(cut)+' 秒时改问广州，也可以现在打断。')
+  else if (position < LATE) message('已经改问广州 · 两边都取消了旧请求', '左侧还在播放深圳的回复。右侧同时停播、清空队列，并让第 07 轮失效。两边的 07-C 仍在解码。')
+  else if (position < END) message('07-C 迟到 · 同一个回调，两种结果', '解码已开始，取消请求无法撤回它。左侧让「有阵雨」进入队列，右侧检查轮次，发现 07 已过期，直接丢弃。')
+  else message('播放结束 · 右侧只播出了广州的回复', '左侧续播了 07-A，又播了排队的 07-B 和迟到的 07-C。点「亲自试一次」可自行选择打断时机。')
+}
+function freeze() {
+  running = false
+  cancelAnimationFrame(frame)
+}
+function tick(now) {
+  const limit = manual && !pressed ? MANUAL_LIMIT : END
+  position = Math.min(limit,position + Math.max(0,now-stamp))
+  stamp = now
+  if (position >= limit) running = false
+  render()
+  if (running) frame = requestAnimationFrame(tick)
+}
+function resume() {
+  freeze()
+  stamp = performance.now()
+  running = true
+  render()
+  frame = requestAnimationFrame(tick)
+}
+async function restart(byHand, autoplay = true) {
+  freeze()
+  manual = byHand
+  pressed = false
+  cut = manual ? MANUAL_LIMIT : AUTO
+  position = 0
+  traces = await Promise.all([buildTrace(false,cut),buildTrace(true,cut)])
+  if (autoplay) resume()
+  else render()
+}
+function seek(target) {
+  freeze()
+  position = Number(target)
+  render()
+}
+$('interrupt').onclick = async () => {
+  if ((!manual || pressed) && position >= cut) return restart(true)
+  freeze()
+  manual = pressed = true
+  cut = position
+  traces = await Promise.all([buildTrace(false,cut),buildTrace(true,cut)])
+  resume()
+}
+$('auto').onclick = () => restart(false)
+$('manual').onclick = () => restart(true)
+$('replay').onclick = () => restart(manual)
+$('pause').onclick = () => {
+  if (running) { freeze(); render() }
+  else if (position >= (manual && !pressed ? MANUAL_LIMIT : END)) restart(manual)
+  else resume()
+}
+$('scrub').oninput = e => seek(e.target.value)
+$('before').onclick = () => seek(0)
+$('switch').onclick = () => seek(cut)
+$('late').onclick = () => seek(LATE)
+$('after').onclick = () => seek(END)
+restart(false, !matchMedia('(prefers-reduced-motion: reduce)').matches)
+</script>
+</body>
+</html>

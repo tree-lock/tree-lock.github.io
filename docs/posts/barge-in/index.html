@@ -1,0 +1,67 @@
+<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>为什么你打断了 AI，它却还在继续说话？ · TreeZLock</title><meta name="description" content="从一句迟到的「有阵雨」开始，看清取消请求、停播清队列和轮次校验各自解决了什么问题。">
+<link rel="canonical" href="https://tree-lock.github.io/posts/barge-in/"><link rel="alternate" type="application/rss+xml" href="/feed.xml" title="TreeZLock">
+<meta property="og:title" content="为什么你打断了 AI，它却还在继续说话？"><meta property="og:description" content="从一句迟到的「有阵雨」开始，看清取消请求、停播清队列和轮次校验各自解决了什么问题。"><meta property="og:type" content="article"><meta property="og:url" content="https://tree-lock.github.io/posts/barge-in/">
+<meta property="og:image" content="https://tree-lock.github.io/media/barge-in/poster.png">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><script src="/assets/theme.js"></script><link rel="stylesheet" href="/assets/styles.css">
+<script defer src="/assets/site.js"></script></head><body><button class="theme" aria-label="切换主题" type="button" hidden><svg class="i i-auto" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg><svg class="i i-light" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg><svg class="i i-dark" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a9 9 0 0 1-10-10A9 9 0 1 0 21 13Z"/></svg></button><main class="page-wrap detail"><div class="article-top"><a class="back" href="/"><svg class="i i-back" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回首页</a><p class="island-kicker">EP. 01 <span> / </span> 实时语音</p><h1 class="display-title">为什么你打断了 AI，它却还在继续说话？</h1><div class="meta">Tree　·　2026-12-29　·　6 节</div><div class="actions"><a class="button primary" href="/watch/barge-in/"><svg class="i i-play" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5v13L19 12z" fill="currentColor"/></svg>观看视频 · 04:33</a><a class="button" href="/lab/"><svg class="i i-lab" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6m-5 0v7l-6.1 8.4A1.7 1.7 0 0 0 5.3 21h13.4a1.7 1.7 0 0 0 1.4-2.6L14 10V3M7 14.5h10"/></svg>打开实验</a></div></div><div class="article-grid"><article class="prose island-shell"><p>我问语音助手「深圳明天天气怎么样？」它刚说出「深圳明天」，我就插了一句「等等，我问的是广州」。接下来听到的却是「多云，广州明天，有阵雨，晴朗」。</p>
+<p>广州到底下不下雨？我把每段声音标上所属的轮次，才看清「有阵雨」来自上一轮。它到达手机的时间比「广州明天」早，解码完成的时间却更晚。</p>
+<h2 id="part-1">打断时，三段声音走到了哪里？</h2><p>我用文字分片模拟语音流，把深圳这轮记作 07。打断发生时，三段音频分别处在三个位置。</p>
+<ul>
+<li><code>07-A</code>「深圳明天」正在播放。</li>
+<li><code>07-B</code>「多云」已经解码，留在应用的待播队列里。</li>
+<li><code>07-C</code>「有阵雨」已经交给解码器，结果还没回来。</li>
+</ul>
+<p>调用 <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort">AbortController.abort()</a> 可以取消绑定了这个信号的请求和响应流。可这三段数据都已经收到了。即使我再停掉播放器、清空数组，等 <code>07-C</code> 解码完成，回调仍然能往空数组里写入数据。</p>
+<p>我给播放器定的规则是，<strong>从打断生效的那一刻起，旧轮次的分片就不能再开始播放。</strong> 这条规则也适用于那些无法取消的异步任务。</p>
+<h2 id="part-2">在请求开始时记住轮次</h2><p>我在每个会话里维护一个递增的 <code>epoch</code>。每轮开始时只读一次，之后由这一轮的回调共享。下面用 <code>receive</code> 代表网络订阅，省略错误处理。这里假设每段数据都能独立解码。</p>
+<div class="snippet"><div class="code-top">TypeScript<button class="copy" type="button"><svg class="i i-copy" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4V3h12v2"/></svg><span>复制</span></button></div><pre tabindex="0"><code><span class="hljs-keyword">let</span> epoch = <span class="hljs-number">7</span>
+<span class="hljs-keyword">let</span> controller = <span class="hljs-keyword">new</span> <span class="hljs-title class_">AbortController</span>()
+<span class="hljs-keyword">const</span> <span class="hljs-attr">queue</span>: { <span class="hljs-attr">id</span>: <span class="hljs-built_in">number</span>; <span class="hljs-attr">audio</span>: <span class="hljs-title class_">AudioBuffer</span> }[] = []
+
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">startTurn</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> id = epoch
+  <span class="hljs-title function_">receive</span>(controller.<span class="hljs-property">signal</span>, <span class="hljs-title function_">async</span> (<span class="hljs-attr">bytes</span>: <span class="hljs-title class_">ArrayBuffer</span>) =&gt; {
+    <span class="hljs-keyword">const</span> audio = <span class="hljs-keyword">await</span> <span class="hljs-title function_">decode</span>(bytes)
+    <span class="hljs-keyword">if</span> (id !== epoch) <span class="hljs-keyword">return</span>
+    queue.<span class="hljs-title function_">push</span>({ id, audio })
+    <span class="hljs-title function_">playNext</span>()
+  })
+}</code></pre></div><p>如果把 <code>const id = epoch</code> 移到 <code>await</code> 后面，「有阵雨」就会读到广州的 08 号，顺利通过检查。这里要比较的两个值，一个描述分片来自哪一轮，另一个描述现在允许哪一轮发声。</p>
+<p>轮次只解决跨轮混播。同一轮如果并行解码，还要按协议里的分片序号恢复播放顺序。</p>
+<h2 id="part-3">停掉已经交给播放器的声音</h2><p>我把本地打断操作放在同一个同步函数里。先让旧回调失效，再取消接收、停播、清队列。开始下一轮前创建新的控制器。</p>
+<div class="snippet"><div class="code-top">TypeScript<button class="copy" type="button"><svg class="i i-copy" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4V3h12v2"/></svg><span>复制</span></button></div><pre tabindex="0"><code><span class="hljs-keyword">function</span> <span class="hljs-title function_">interrupt</span>(<span class="hljs-params"></span>) {
+  epoch++
+  controller.<span class="hljs-title function_">abort</span>()
+  player.<span class="hljs-title function_">stop</span>()
+  queue.<span class="hljs-property">length</span> = <span class="hljs-number">0</span>
+}
+
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">switchTurn</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-title function_">interrupt</span>()
+  controller = <span class="hljs-keyword">new</span> <span class="hljs-title class_">AbortController</span>()
+  <span class="hljs-title function_">startTurn</span>()
+}</code></pre></div><p>这里的 <code>player.stop()</code> 是应用封装。用 Web Audio 提前安排播放时，我会保留所有已调用 <code>start(when)</code> 的音源，打断时逐个调用 <a href="https://developer.mozilla.org/en-US/docs/Web/API/AudioScheduledSourceNode/stop">stop()</a>，包括还没到播放时间的音源。已经送进设备缓冲区的一小段尾音仍可能被听见。</p>
+<p>还有个容易漏掉的竞争条件。旧音源停止后，它的结束事件可能等到新音源开始播放才触发。下面是单音源串行播放器里的两处检查。</p>
+<div class="snippet"><div class="code-top">TypeScript<button class="copy" type="button"><svg class="i i-copy" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4V3h12v2"/></svg><span>复制</span></button></div><pre tabindex="0"><code><span class="hljs-keyword">function</span> <span class="hljs-title function_">playNext</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">while</span> (!player.<span class="hljs-property">current</span> &amp;&amp; queue.<span class="hljs-property">length</span>) {
+    <span class="hljs-keyword">const</span> clip = queue.<span class="hljs-title function_">shift</span>()!
+    <span class="hljs-keyword">if</span> (clip.<span class="hljs-property">id</span> !== epoch) <span class="hljs-keyword">continue</span>
+    player.<span class="hljs-title function_">play</span>(clip.<span class="hljs-property">audio</span>)
+  }
+}
+
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">onEnded</span>(<span class="hljs-params"><span class="hljs-attr">source</span>: <span class="hljs-title class_">AudioBufferSourceNode</span></span>) {
+  <span class="hljs-keyword">if</span> (player.<span class="hljs-property">current</span> !== source) <span class="hljs-keyword">return</span>
+  player.<span class="hljs-property">current</span> = <span class="hljs-literal">null</span>
+  <span class="hljs-title function_">playNext</span>()
+}</code></pre></div><p>播放器在启动音源时记录它的对象引用，并把这个引用交给对应的结束回调。结束回调只有在自己仍是当前音源时才清理状态。这样，旧回调迟到或重复触发，都不会误停新回复或多取一段声音。</p>
+<h2 id="part-4">让旧回调在第 4.20 秒返回</h2><p>我把打断时间固定在 <strong>2.40 秒</strong>。到 3.05 秒，「广州明天」准备好了。只取消请求的那组还在播「深圳明天」，新分片得排队。完整打断的那组已经开始播广州的回复。</p>
+<p>到 <strong>4.20 秒</strong>，我才让两组的 <code>07-C</code> 解码完成。此时最有用的断言是检查播放记录。即使最后两组的队列都会变空，左边仍然播出了「有阵雨」。右边从打断起只应出现 <code>08-A</code> 和 <code>08-B</code>。</p>
+<p>实验还检查了六种打断时机，用同样的规则验证每一步。这个测试能复现回调顺序，设备上的实际停播延迟还得用真机测量。</p>
+<h2 id="part-5">客户端停了，服务端呢？</h2><p>断开接收后，模型可能还在生成。如果协议支持按回复取消，我会保存服务端分配的旧回复 ID，发出对应的取消指令。本地轮次只在当前会话里有意义，不能直接拿它替代服务端 ID。需要同步对话历史时，还得区分已经生成的内容和用户实际听到的内容。</p>
+<h2 id="part-6">面试时怎么回答？</h2><blockquote>
+<p>用户插话时，我先更新轮次，立即取消旧请求、停掉音源并清空待播队列。每轮开始就记住自己的编号，解码回来和播放前各核对一次。旧任务可以晚到，但不能再发声。服务端支持取消的话，我会按旧回复 ID 通知它停止生成，本地停播不用等它确认。</p>
+</blockquote>
+<div class="actions"><a class="button primary" href="/lab/"><svg class="i i-lab" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6m-5 0v7l-6.1 8.4A1.7 1.7 0 0 0 5.3 21h13.4a1.7 1.7 0 0 0 1.4-2.6L14 10V3M7 14.5h10"/></svg>亲手验证</a><a class="button" href="/watch/barge-in/"><svg class="i i-video" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10.5 9.2v5.6L15 12z" fill="currentColor" stroke-width="1.2"/></svg>回看视频</a></div></article><aside class="toc"><h2>文章目录</h2><a href="#part-1">打断时，三段声音走到了哪里？</a><a href="#part-2">在请求开始时记住轮次</a><a href="#part-3">停掉已经交给播放器的声音</a><a href="#part-4">让旧回调在第 4.20 秒返回</a><a href="#part-5">客户端停了，服务端呢？</a><a href="#part-6">面试时怎么回答？</a><hr><a href="https://github.com/tree-lock/tree-lock.github.io/blob/main/content/barge-in/article.md">在 GitHub 阅读 <svg class="i i-external" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></aside></div><footer><span>© 2026 TreeZLock</span><nav><a href="/blog/">旧版博客</a><a href="https://github.com/tree-lock">GitHub <svg class="i i-external" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="/feed.xml"><svg class="i i-rss" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10"/><circle cx="5" cy="19" r="1.2" fill="currentColor"/></svg> RSS</a></nav></footer></main></body></html>
