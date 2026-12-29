@@ -68,7 +68,7 @@ pnpm run preview
 
 ## 发布视频与站点
 
-成片单独托管在 GitHub Releases，GitHub Pages 从 `main` 分支的 `/docs` 目录发布。**MP4 放在仓库外，录音样本和模型权重请始终保留在本地。** 第一期使用 [ep-01](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-01) 中的 `EP01-Barge-In-v4.mp4`，时长 4 分 02 秒。
+成片单独托管在 GitHub Releases，GitHub Pages 从 `main` 分支的 `/docs` 目录发布。**MP4 放在仓库外，录音样本和模型权重请始终保留在本地。** 第一期使用 [ep-01](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-01) 中的 `EP01-Barge-In-v5.mp4`（夜间版），时长 4 分 02 秒。
 
 以第二期为例，用已登录的 GitHub CLI 创建 Release 并附上成片。文件名及大小写须与 `episode.json` 的 `video` 一致。
 

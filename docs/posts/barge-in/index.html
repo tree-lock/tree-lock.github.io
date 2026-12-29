@@ -3,7 +3,7 @@
 <title>为什么你打断了 AI，它却还在继续说话？ · TreeZLock</title><meta name="description" content="从一句迟到的「有阵雨」开始，亲手打断一次语音回复，看看取消请求后，旧声音是怎么混进新回答的。">
 <link rel="canonical" href="https://tree-lock.github.io/posts/barge-in/"><link rel="alternate" type="application/rss+xml" href="/feed.xml" title="TreeZLock">
 <meta property="og:title" content="为什么你打断了 AI，它却还在继续说话？"><meta property="og:description" content="从一句迟到的「有阵雨」开始，亲手打断一次语音回复，看看取消请求后，旧声音是怎么混进新回答的。"><meta property="og:type" content="article"><meta property="og:url" content="https://tree-lock.github.io/posts/barge-in/">
-<meta property="og:image" content="https://tree-lock.github.io/media/barge-in/poster.png?v=4f6a28185c">
+<meta property="og:image" content="https://tree-lock.github.io/media/barge-in/poster.png?v=da3c082dd6">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><script src="/assets/theme.js?v=c9e18a39bc"></script><link rel="stylesheet" href="/assets/styles.css?v=f1b721fd1e">
 <link rel="stylesheet" href="/assets/barge-in.css?v=c58cb8b093"><script type="module" src="/assets/barge-in.js?v=b29de9b673"></script>
 <script defer src="/assets/site.js?v=8e8f4afa89"></script></head><body><button class="theme" aria-label="切换主题" type="button" hidden><svg class="i i-auto" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg><svg class="i i-light" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg><svg class="i i-dark" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a9 9 0 0 1-10-10A9 9 0 1 0 21 13Z"/></svg></button><main class="page-wrap detail"><div class="detail-nav"><a class="back" href="/"><svg class="i i-back" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回首页</a><a class="wordmark" href="/">TreeZLock</a></div>
@@ -12,8 +12,8 @@
 </div></header>
       <div id="player" class="media island-shell">
     <div class="player-grid">
-      <div class="player"><video id="video" playsinline preload="none" controls poster="/media/barge-in/poster.png?v=4f6a28185c" aria-label="为什么你打断了 AI，它却还在继续说话？" src="https://github.com/tree-lock/tree-lock.github.io/releases/download/ep-01/EP01-Barge-In-v4.mp4"><track kind="captions" label="简体中文" srclang="zh" src="/media/barge-in/zh-CN.vtt?v=56d59dbd4c"></video>
-        <p class="failure" hidden>视频暂时无法播放。<a href="https://github.com/tree-lock/tree-lock.github.io/releases/download/ep-01/EP01-Barge-In-v4.mp4">下载 MP4</a> 或 <a href="#text">继续阅读</a></p>
+      <div class="player"><video id="video" playsinline preload="none" controls poster="/media/barge-in/poster.png?v=da3c082dd6" aria-label="为什么你打断了 AI，它却还在继续说话？" src="https://github.com/tree-lock/tree-lock.github.io/releases/download/ep-01/EP01-Barge-In-v5.mp4"><track kind="captions" label="简体中文" srclang="zh" src="/media/barge-in/zh-CN.vtt?v=56d59dbd4c"></video>
+        <p class="failure" hidden>视频暂时无法播放。<a href="https://github.com/tree-lock/tree-lock.github.io/releases/download/ep-01/EP01-Barge-In-v5.mp4">下载 MP4</a> 或 <a href="#text">继续阅读</a></p>
       </div>
       <div class="chapters">
         <h2>视频章节 <span>04:02</span></h2>
@@ -149,7 +149,7 @@
 <p>用户插话时，我先更新轮次，立即取消旧请求、停掉音源并清空待播队列。每轮开始就记住自己的编号，解码回来和播放前各核对一次。旧任务可以晚到，但不能再发声。服务端支持取消的话，我会按旧回复 ID 通知它停止生成，本地停播不用等它确认。</p>
 </blockquote>
 
-          <div class="downloads"><a href="https://github.com/tree-lock/tree-lock.github.io/releases/download/ep-01/EP01-Barge-In-v4.mp4"><svg class="i i-down" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg> 下载视频</a><a download href="/media/barge-in/zh-CN.srt?v=a4fdaeb47f">字幕</a><a download href="/media/barge-in/lab.zip?v=2f5fc5cb7e">实验源码</a><a href="https://github.com/tree-lock/tree-lock.github.io/blob/main/content/barge-in/article.md">Markdown <svg class="i i-external" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div>
+          <div class="downloads"><a href="https://github.com/tree-lock/tree-lock.github.io/releases/download/ep-01/EP01-Barge-In-v5.mp4"><svg class="i i-down" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg> 下载视频</a><a download href="/media/barge-in/zh-CN.srt?v=a4fdaeb47f">字幕</a><a download href="/media/barge-in/lab.zip?v=2f5fc5cb7e">实验源码</a><a href="https://github.com/tree-lock/tree-lock.github.io/blob/main/content/barge-in/article.md">Markdown <svg class="i i-external" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div>
           <p class="note">视频旁白及实验对话均使用 AI 合成语音，旁白音色由作者本人授权。原创配乐《问到广州》。</p>
         </div>
       </div>
