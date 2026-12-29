@@ -62,7 +62,7 @@ async function main(args) {
 <!-- 在正文中解释现象、展示代码。需要内联实验时，按 README 插入实验标记。 -->
 `
   await writeFile(join(dir, 'article.md'), article, { flag: 'wx' })
-  console.log(`已创建草稿 content/${slug}/。请填写资料和正文，补齐 poster.png 与 zh-CN.srt，核对视频后将 draft 改为 false。`)
+  console.log(`已创建草稿 content/${slug}/。请按 video/README.md 的统一字库制作视频和封面，填写资料和正文，补齐 poster.png 与 zh-CN.srt，核对视频后将 draft 改为 false。`)
 }
 
 main(process.argv.slice(2)).catch(error => {
