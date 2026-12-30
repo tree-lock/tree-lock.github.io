@@ -1,6 +1,6 @@
 # TreeZLock
 
-[首页](https://tree-lock.github.io/) · [第一期《为什么你打断了 AI，它却还在继续说话？》](https://tree-lock.github.io/posts/barge-in/) · [订阅更新](https://tree-lock.github.io/feed.xml)
+[首页](https://tree-lock.github.io/) · [第二期《为什么我咳嗽了一声，AI 就闭嘴了？》](https://tree-lock.github.io/posts/vad/) · [第一期《为什么你打断了 AI，它却还在继续说话？》](https://tree-lock.github.io/posts/barge-in/) · [订阅更新](https://tree-lock.github.io/feed.xml)
 
 每期用一篇互动博客讲清一个前端问题。可以先看视频，点章节或字幕定位，再顺着正文读代码、动手做实验。点小节标题旁的时间，就能回看对应的视频片段。
 
@@ -66,20 +66,26 @@ pnpm run preview
 
 在[语音打断实验](https://tree-lock.github.io/posts/barge-in/#lab)点「试听 A」或「试听 B」听完整对话。可以先手动选择打断时刻，再听这次操作产生的播放顺序。试听时模拟时钟暂停，切回视频或拖动进度会停止试听。
 
-网页首次点击试听时才加载 `/media/barge-in/dialogue.wav`。文件里是成片用过的七句 AI 合成对白。构建与检查仅放行这一份核对过大小和 SHA-256 摘要的音频。不要把录音样本放进 `content/` 或 `static/`。
+网页首次点击试听时才加载 `/media/barge-in/dialogue.wav`。文件里是成片用过的七句 AI 合成对白。构建与检查只允许每一期已核对大小和 SHA-256 摘要的合并试听文件。不要把录音样本放进 `content/` 或 `static/`。
 
 修改第一期实验后，在仓库根目录运行 `node scripts/package-lab.mjs`，使用本机的 `zip` 命令重新生成 `content/barge-in/lab.zip`。然后按上文步骤构建并检查。解压[离线包](https://tree-lock.github.io/media/barge-in/lab.zip)后双击 `index.html` 即可试听，页面内嵌音频，不需要本地服务器。包内附实验源文件、说明和 TypeScript 测试。
+
+### 第二期的打断判定实验
+
+打开[语音打断判定实验](https://tree-lock.github.io/posts/vad/#lab)，选择「轻咳一声」或「轻声说『停』」。可以单独试听，也可以连续播放 A、B。调节音量门限或要求连续过线的时长，观察判断如何改变。
+
+实验用实测数据判断是否停播，再匹配第二期成片中的对应回放。试听音轨 `/media/vad/dialogue.wav` 只包含混音后的提问和四个片段，点击后加载，不访问麦克风。每次改动实验后，运行 `node scripts/package-lab.mjs vad` 更新[离线包](https://tree-lock.github.io/media/vad/lab.zip)，再构建检查。离线包附带 [TypeScript 控制器](static/lab/vad.ts) 和测试。
 
 ## 发布视频与站点
 
 成片单独托管在 GitHub Releases，GitHub Pages 从 `main` 分支的 `/docs` 目录发布。**MP4 放在仓库外，录音样本和模型权重请始终保留在本地。** 第一期使用 [ep-01](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-01) 中的 `EP01-Barge-In-v9.mp4`（夜间版，含并行解码与串行对照），时长 4 分 45 秒。
 
-以第二期为例，用已登录的 GitHub CLI 创建 Release 并附上成片。文件名及大小写须与 `episode.json` 的 `video` 一致。
+第二期使用 [ep-02](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-02) 中的 `EP02-VAD-v5.mp4`，时长 3 分 52 秒。后续可用已登录的 GitHub CLI 创建 Release 并附上成片。文件名及大小写须与 `episode.json` 的 `video` 一致。
 
 ```sh
-gh release create ep-02 "$HOME/Movies/EP02-turn-taking.mp4" --title "EP02" --notes "本期使用 AI 旁白。"
+gh release create ep-03 "$HOME/Movies/EP03-turn-taking.mp4" --title "EP03" --notes "本期使用 AI 旁白。"
 # 仅在已有 Release 且附件缺失时改用这一条
-gh release upload ep-02 "$HOME/Movies/EP02-turn-taking.mp4"
+gh release upload ep-03 "$HOME/Movies/EP03-turn-taking.mp4"
 ```
 
 确认本地预览能播放视频、跳转到对应时间、下载字幕，实验与视频能互相暂停后，检查暂存文件再推送。包含自定义插图或实验时，也要暂存对应的源文件。
@@ -90,6 +96,6 @@ pnpm run check
 git add -- content/turn-taking/episode.json content/turn-taking/article.md \
   content/turn-taking/poster.png content/turn-taking/zh-CN.srt docs
 git diff --cached --stat
-git commit -m "发布第二期互动博客"
+git commit -m "发布第三期互动博客"
 git push origin main
 ```

@@ -7,7 +7,7 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import javascript from 'highlight.js/lib/languages/javascript'
 import css from 'highlight.js/lib/languages/css'
 import bash from 'highlight.js/lib/languages/bash'
-import { audioFile, dialoguePath, readDialogue } from './package-lab.mjs'
+import { audioFile, dialoguePath, readDialogue, vadPath, readVad } from './package-lab.mjs'
 
 const site = 'https://tree-lock.github.io'
 const repo = 'https://github.com/tree-lock/tree-lock.github.io'
@@ -98,6 +98,7 @@ for (const folder of files) {
   if (lab && (!lab.includes('id="lab"') || !existsSync('static/assets/'+slug+'.css') || !existsSync('static/assets/'+slug+'.js'))) throw Error('请核对实验组件与资源 '+slug)
   mkdirSync('docs'+assets,{recursive:true})
   if (slug === 'barge-in' && lab) writeFileSync('docs/'+dialoguePath, readDialogue())
+  if (slug === 'vad' && lab) writeFileSync('docs/'+vadPath, readVad())
   for (const f of [e.poster, 'zh-CN.srt',...(labZip?['lab.zip']:[])]) cpSync(directory+f,'docs'+assets+f)
   output(assets+'zh-CN.vtt','WEBVTT\n\n'+raw.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g,'$1.$2'))
   const media = file => versioned('docs',assets+file)

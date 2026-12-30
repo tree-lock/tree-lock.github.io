@@ -3,7 +3,7 @@ import { resolve, sep } from 'node:path'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { Marked } from 'marked'
-import { audioFile, dialoguePath, readDialogue } from './package-lab.mjs'
+import { audioFile, dialoguePath, readDialogue, vadPath, readVad } from './package-lab.mjs'
 
 const root = resolve('docs')
 const base = 'https://tree-lock.github.io'
@@ -13,7 +13,7 @@ const seconds = stamp => stamp.replace(',', '.').split(':').reduce((n, part) => 
 const pages = []
 let links = 0
 for (const name of readdirSync(root, { recursive: true })) {
-  if (name === dialoguePath) continue
+  if (name === dialoguePath || name === vadPath) continue
   assert.ok(!audioFile.test(name) && !/\.(mp4|dat|mov|safetensors|onnx|env)$/i.test(name), '不应公开 ' + name)
   if (!name.endsWith('.html')) continue
   pages.push(name)
@@ -60,6 +60,20 @@ for (const folder of readdirSync('content', { withFileTypes: true })) {
   if (lab) {
     assert.ok(html.includes(read(source + 'lab.html').trim()), '实验未内嵌 ' + slug)
     for (const ext of ['js', 'css']) assert.ok(html.includes('/assets/' + slug + '.' + ext), '实验资源 ' + slug)
+    if (slug === 'vad') {
+      assert.ok(readVad('docs/' + vadPath).equals(readVad()), '第二期试听文件不一致')
+      assert.ok(readFileSync(media + 'lab.zip').equals(readFileSync(source + 'lab.zip')), '第二期离线包未更新')
+      for (const id of ['vad-limit', 'vad-live', 'vad-meter-a', 'vad-meter-b']) {
+        assert.equal(html.split('id="' + id + '"').length, 2, '第二期控件缺失或重复 ' + id)
+      }
+      assert.deepEqual(values(html, /data-play="([^"]+)"/g), ['ab', 'a', 'b'])
+      for (const file of ['vad.js', 'vad.css', 'vad.ts', 'vad.test.ts', 'lab.html']) {
+        const path = file.endsWith('.ts') ? 'static/lab/' : file.endsWith('.html') ? source : 'static/assets/'
+        assert.equal(execFileSync('unzip', ['-p', media + 'lab.zip', file], {encoding:'utf8'}), read(path+file), '离线源码未更新 ' + file)
+      }
+      const page = execFileSync('unzip', ['-p', media + 'lab.zip', 'index.html'], {encoding:'utf8', maxBuffer: 2**21})
+      assert.ok(!page.includes('fetch(') && page.includes(readVad().toString('base64')), '离线音频必须与在线版一致')
+    }
     if (slug === 'barge-in') {
       assert.ok(html.includes(read(source + 'decode.html').trim()), '缺少解码对照')
       for (const id of ['serial', 'decode-lab', 'decode-delay', 'decode-guard']) {
@@ -110,6 +124,9 @@ assert.deepEqual(values(read('docs/index.html'), /<a [^>]*href="(\/(?:posts|lab|
 const urls = posts.map(path => base + path)
 assert.deepEqual(values(read('docs/sitemap.xml'), /<loc>([^<]+)<\/loc>/g).sort(), [base + '/', ...urls], '站点地图')
 assert.deepEqual(values(read('docs/feed.xml'), /<guid>([^<]+)<\/guid>/g).sort(), urls, '订阅源')
+if (existsSync('static/lab/vad.test.ts')) {
+  execFileSync(process.execPath, ['--experimental-strip-types', 'static/lab/vad.test.ts'], { stdio: 'inherit' })
+}
 if (existsSync('static/lab/barge-in.ts')) {
   const args = Number(process.versions.node.split('.')[0]) < 23 ? ['--experimental-strip-types'] : []
   execFileSync(process.execPath, [...args, 'static/lab/barge-in.ts'], { stdio: 'inherit' })

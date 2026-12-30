@@ -1,0 +1,48 @@
+<section id="lab" class="vad" aria-labelledby="vad-title">
+  <div class="vad-head">
+    <h2 id="vad-title">语音打断判定实验</h2>
+    <div class="vad-cases" role="group" aria-label="播报途中听到什么">
+      <button type="button" data-case="cough" aria-pressed="true">轻咳一声</button>
+      <button type="button" data-case="stop" aria-pressed="false">轻声说「停」</button>
+    </div>
+  </div>
+  <div class="vad-demo">
+    <div class="vad-line">
+      <span class="vad-person">你</span>
+      <span>深圳明天天气怎么样？</span>
+      <button type="button" data-play="ab">连续对比</button>
+    </div>
+    <div class="vad-line"><span class="vad-person">AI</span><strong id="vad-dialog">深圳明天多云，气温在……</strong></div>
+    <div class="vad-track" aria-hidden="true"><div id="vad-wave"></div><div id="vad-pin"></div></div>
+    <div class="vad-caption">
+      <span id="vad-live" role="status">先听 A，再听 B。留意气温有没有报完。</span>
+      <span id="vad-timing" aria-hidden="true"></span>
+    </div>
+  </div>
+  <div class="vad-tune">
+    <div class="vad-setting">
+      <label for="vad-limit" id="vad-prompt">A 的音量门限</label>
+      <output for="vad-limit" id="vad-value">0.13</output>
+      <button type="button" id="vad-change">试试 0.32</button>
+      <button type="button" id="vad-reset">重置</button>
+    </div>
+    <input type="range" id="vad-limit" min="5" max="40" step="1" value="13" aria-describedby="vad-tip">
+    <div id="vad-tip"></div>
+  </div>
+  <div class="vad-grid">
+    <div class="vad-card" data-kind="a">
+      <div class="vad-card-top"><b>A</b><strong id="vad-rule">只看音量</strong><button type="button" data-play="a">试听 A</button></div>
+      <div class="vad-meter" id="vad-meter-a" aria-hidden="true"></div>
+      <div class="vad-measure" id="vad-explain-a"></div>
+      <div class="vad-result"><strong id="vad-outcome-a"></strong><span id="vad-detail-a"></span></div>
+    </div>
+    <div class="vad-card" data-kind="b">
+      <div class="vad-card-top"><b>B</b><strong>先听再确认</strong><button type="button" data-play="b">试听 B</button></div>
+      <div class="vad-meter" id="vad-meter-b" aria-hidden="true"></div>
+      <div class="vad-measure" id="vad-explain-b"></div>
+      <div class="vad-result"><strong id="vad-outcome-b"></strong><span id="vad-detail-b"></span></div>
+    </div>
+  </div>
+  <small>分数来自本期实测。拖动滑块会重新判断该停还是该继续，再播放对应的成片片段。具体停播时刻沿用视频演示。无需麦克风。</small>
+  <noscript>请开启 JavaScript 进行试听，也可以回看视频的第七章。</noscript>
+</section>

@@ -1,0 +1,108 @@
+.vad {
+  --rust: #a43e18;
+  --blue: #1557a4;
+  --paper: var(--surface);
+  container: vad / inline-size;
+  color: var(--sea-ink);
+  font: 14px/1.55 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  margin: 26px 0;
+  padding: 20px 0;
+  border-block: 1px solid var(--line);
+}
+.dark .vad { --rust: #ffac7c; --blue: #87c7ff }
+.vad :is(.vad-head, .vad-cases, .vad-line, .vad-caption, .vad-setting, .vad-card-top, .vad-result) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vad :is(.vad-head, .vad-caption, .vad-result) { justify-content: space-between }
+.vad-head, .vad-setting, .vad-result { flex-wrap: wrap }
+.vad #vad-title { font: 700 17px/1.5 var(--font-sans); letter-spacing: 0; margin: 0 }
+.vad button {
+  border: 1px solid var(--chip-line);
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  background: var(--chip-bg);
+  min-height: 36px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+.vad button:hover { background: var(--link-bg-hover) }
+.vad button:active { transform: translateY(1px) }
+.vad :focus-visible { outline-offset: 2px }
+.vad .vad-cases { border-radius: 11px; gap: 2px; background: var(--link-bg-hover); padding: 3px }
+.vad-cases button { border: 0; border-radius: 8px; color: var(--quiet); background: transparent }
+.vad-cases button[aria-pressed=true] { color: var(--sea-ink); background: var(--chip-bg); box-shadow: var(--shadow-island) }
+.vad button[data-play] { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; gap: 7px }
+.vad button[data-play]::before { content: ''; width: 9px; height: 10px; background: currentColor; clip-path: polygon(0 0,100% 50%,0 100%) }
+.vad button[data-play][aria-pressed=true]::before { clip-path: none; border-radius: 1px; height: 9px }
+.vad button[data-play=ab] { background: var(--sea-ink); color: var(--foam); min-width: 108px }
+.vad button[data-play=ab]:hover { background: var(--lagoon-deep) }
+.vad-demo, .vad-card { background: var(--paper); border: 1px solid var(--line); border-radius: 15px; padding: 16px }
+.vad-demo {
+  margin-block: 16px;
+  background: radial-gradient(circle at center, var(--line) .65px, transparent 1px) 0 0/12px 12px, var(--paper);
+}
+.vad-person { border-radius: 6px; border: 1px solid var(--chip-line); min-width: 32px; font-size: 13px; line-height: 24px; text-align: center; font-weight: 700; background: var(--bg-base) }
+.vad-line + .vad-line { margin-top: 6px }
+.vad-line strong { font-size: 16px }
+.vad-track { position: relative; height: 50px; margin: 14px 3px 24px }
+#vad-wave, .vad-meter { display: flex; gap: 2px; position: relative; height: 100% }
+#vad-wave { align-items: center }
+#vad-wave i, .vad-meter i { min-width: 0; flex: 1; height: var(--height); border-radius: 3px; background: currentColor }
+#vad-wave i { color: color-mix(in srgb,var(--quiet) 45%,transparent) }
+#vad-wave i.played { color: var(--sea-ink) }
+#vad-wave i.cut { height: 2px; opacity: .55 }
+#vad-pin { position: absolute; top: 0; bottom: -4px; border-left: 1px dashed var(--quiet) }
+#vad-pin::after { content: attr(data-label); position: absolute; top: 100%; transform: translateX(-50%); white-space: nowrap; font: 600 12px/1.5 var(--font-sans) }
+.vad-caption, .vad-measure, #vad-tip, .vad small, .vad-result span { color: var(--quiet); font-size: 13px }
+#vad-timing { font: 12px var(--mono); flex: none }
+.vad-setting label, #vad-value { font-weight: 700 }
+#vad-value { font-family: var(--mono); margin-right: auto; color: var(--rust) }
+#vad-reset { padding-inline: 6px; border: 0; color: var(--quiet); background: transparent }
+#vad-reset:hover { color: var(--sea-ink); text-decoration: underline }
+#vad-limit { display: block; width: 100%; height: 24px; margin: 4px 0; accent-color: var(--sea-ink); cursor: pointer }
+.vad-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-block: 16px 12px }
+.vad-card { --tint: var(--rust); display: flex; flex-direction: column; gap: 10px }
+.vad-card[data-kind=b] { --tint: var(--blue) }
+.vad-card.playing { border-color: var(--tint); box-shadow: 0 0 0 1px var(--tint) }
+.vad-card-top b { background: color-mix(in srgb,var(--tint) 13%,transparent); color: var(--tint); font: 700 15px/26px var(--mono); min-width: 26px; text-align: center; border-radius: 6px }
+.vad-card-top strong { font-size: 15px }
+.vad-card-top button { min-width: 92px }
+.vad-meter { align-items: flex-end; height: 62px; margin-top: 6px; color: var(--tint); background: linear-gradient(0deg,var(--line) 1px,transparent 1px) 0 100%/100% 50% }
+.vad-meter i { max-height: 100% }
+.vad-meter i.muted { color: color-mix(in srgb,var(--quiet) 48%,transparent) }
+.vad-meter::after { content: ''; position: absolute; inset: auto 0 var(--threshold) 0; border-top: 1px dashed var(--sea-ink) }
+.vad-meter.time { align-items: center; gap: 4px; background: none }
+.vad-meter.time::after { inset: 3px auto 3px var(--threshold); border: 0; border-left: 2px dashed var(--sea-ink) }
+.vad-meter.time i { height: 65% }
+.vad-result { padding-top: 12px; border-top: 1px solid var(--line); margin-top: auto }
+.vad-result strong { font-size: 16px; color: var(--tint) }
+.vad small { display: block; font-size: 12px; line-height: 1.75 }
+@container vad (max-width: 570px) {
+  .vad-head { gap: 12px }
+  .vad-grid { grid-template-columns: 1fr; gap: 10px }
+  .vad-card, .vad-demo { padding: 13px }
+  .vad .vad-line, .vad .vad-setting { gap: 6px }
+  .vad button { min-height: 39px; padding-inline: 10px }
+  .vad button[data-play=ab] { min-width: 96px }
+  .vad-line strong { font-size: 14px }
+  .vad-meter { height: 46px; margin-top: 3px }
+  .vad-card { gap: 7px }
+  .vad-result { padding-top: 8px }
+  .vad-caption { font-size: 12px }
+  #vad-wave, .vad-meter { gap: 1px }
+}
+@container vad (max-width: 345px) {
+  .vad .vad-line:first-child { flex-wrap: wrap }
+  .vad button[data-play=ab] { width: 100% }
+  .vad-setting label { font-size: 13px }
+  .vad .vad-setting { gap: 4px }
+  .vad #vad-change { padding-inline: 6px; font-size: 12px }
+}
+@media (max-width: 680px) {
+  .article-top h1 { word-break: keep-all; overflow-wrap: anywhere }
+}

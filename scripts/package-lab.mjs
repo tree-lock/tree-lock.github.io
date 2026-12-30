@@ -20,6 +20,18 @@ export function readDialogue(file = dir + 'dialogue.wav') {
   return bytes
 }
 
+// 第二期只发布最终成片的提问和四段混音对照。录音文件不进入站点。
+export const vadPath = 'media/vad/dialogue.wav'
+export function readVad(file = 'content/vad/dialogue.wav') {
+  const info = lstatSync(file)
+  if (!info.isFile() || info.size !== 755084) throw Error('请核对第二期试听文件大小')
+  const bytes = readFileSync(file)
+  if (createHash('sha256').update(bytes).digest('hex') !== 'c22ba7a2d6558f65d3e27f2a26ca7a5e90ebf2383067d4a5059cdcde1b550d86') {
+    throw Error('第二期试听文件与已核对的成片片段不一致')
+  }
+  return bytes
+}
+
 const read = path => readFileSync(path, 'utf8')
 const instructions = `# 语音打断实验
 
@@ -40,29 +52,58 @@ function packageLab() {
   const decode = read(dir + 'decode.html')
   const script = read('static/assets/barge-in.js')
   const css = read('static/assets/barge-in.css')
+  const html = offlinePage('语音打断实验', 'lab', lab + decode, script, css, audio)
+  const files = {
+    'index.html': html, 'README.md': instructions, 'barge-in.ts': read('static/lab/barge-in.ts'),
+    'lab.html': lab, 'decode.html': decode, 'barge-in.js': script, 'barge-in.css': css
+  }
+  archiveLab(dir, files)
+}
+
+function packageVad() {
+  const dir = 'content/vad/'
+  const audio = readVad().toString('base64')
+  const lab = read(dir + 'lab.html')
+  const script = read('static/assets/vad.js')
+  const css = read('static/assets/vad.css')
+  const html = offlinePage('语音打断判定实验', 'vad', lab, script, css, audio)
+  const notes = `# 语音打断判定实验
+
+解压后用浏览器打开 index.html 即可离线试听，无需麦克风。页面内嵌第二期成片的提问与四段混音对照，分数来自实测，识别时刻沿用视频演示。
+
+1. 选「轻咳一声」，点「连续对比」，听完后把音量门限从 0.13 调到 0.32。
+2. 选「轻声说『停』」，对比连续过线 300 毫秒和 256 毫秒的结果。
+3. lab.html、vad.css、vad.js 是网站的实验源码。vad.ts 实现视频中的打断控制器。可在 Node.js 22.14+ 运行 node --experimental-strip-types vad.test.ts 测试它。
+`
+  archiveLab(dir, {
+    'index.html': html, 'README.md': notes, 'lab.html': lab, 'vad.js': script, 'vad.css': css,
+    'vad.ts': read('static/lab/vad.ts'), 'vad.test.ts': read('static/lab/vad.test.ts')
+  })
+}
+
+function offlinePage(title, className, body, script, css, audio) {
   const styles = read('static/assets/styles.css').split('.hero{')[0].replace(/^@font-face.*$/gm, '')
   const offline = script.replace(/async function loadDialogue\(\) \{[\s\S]*?\n\}/, () => `async function loadDialogue() {
   const bytes = Uint8Array.from(atob('${audio}'), c => c.charCodeAt(0))
   return audio.decodeAudioData(bytes.buffer)
 }`)
   if (offline === script || /import\.meta|fetch\(/.test(offline)) throw Error('请检查离线音频加载逻辑')
-  const html = `<!doctype html><html lang="zh-Hans"><head>
+  return `<!doctype html><html lang="zh-Hans"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>语音打断实验 · TreeZLock</title>
+<title>${title} · TreeZLock</title>
 <style>${styles}
 ${css}
 main{max-width:840px;margin:3vh auto;padding:clamp(12px,3vw,28px);border-radius:20px}
-.lab{margin:0;padding:0;border:0}
+.${className}{margin:0;padding:0;border:0}
 </style></head><body>
-<main class="island-shell">${lab}${decode}</main>
+<main class="island-shell">${body}</main>
 <script>${read('static/assets/theme.js')}</script>
 <script type="module">${offline}</script>
 </body></html>\n`
-  const files = {
-    'index.html': html, 'README.md': instructions, 'barge-in.ts': read('static/lab/barge-in.ts'),
-    'lab.html': lab, 'decode.html': decode, 'barge-in.js': script, 'barge-in.css': css
-  }
+}
+
+function archiveLab(dir, files) {
   const work = mkdtempSync(join(tmpdir(), 'treez-lab-'))
   try {
     for (const [name, text] of Object.entries(files)) {
@@ -74,10 +115,14 @@ main{max-width:840px;margin:3vh auto;padding:clamp(12px,3vw,28px);border-radius:
       cwd: work, env: { ...process.env, TZ: 'UTC' }
     })
     writeFileSync(dir + 'lab.zip', archive)
-    console.log('已打包第一期离线实验，共 ' + archive.length + ' 字节')
+    console.log('已打包 ' + dir + ' 离线实验，共 ' + archive.length + ' 字节')
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) packageLab()
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === 'vad') packageVad()
+  else if (!process.argv[2] || process.argv[2] === 'barge-in') packageLab()
+  else throw Error('请选择 barge-in 或 vad')
+}
