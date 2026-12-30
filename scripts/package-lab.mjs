@@ -32,6 +32,18 @@ export function readVad(file = 'content/vad/dialogue.wav') {
   return bytes
 }
 
+// 第三期的正常回答与重复回答都来自审核后的公开示例。
+export const streamResumePath = 'media/stream-resume/dialogue.wav'
+export function readStreamResume(file = 'content/stream-resume/dialogue.wav') {
+  const info = lstatSync(file)
+  if (!info.isFile() || info.size !== 364076) throw Error('请核对第三期试听文件大小')
+  const bytes = readFileSync(file)
+  if (createHash('sha256').update(bytes).digest('hex') !== '08b60b83fec331bb5d50b2b9c71412b2aaab25c1c1bd43764d0efce71438f945') {
+    throw Error('第三期试听文件与已核对的对话不一致')
+  }
+  return bytes
+}
+
 const read = path => readFileSync(path, 'utf8')
 const instructions = `# 语音打断实验
 
@@ -81,6 +93,32 @@ function packageVad() {
   })
 }
 
+export function streamResumeFiles() {
+  const audio = readStreamResume().toString('base64')
+  const lab = read('content/stream-resume/lab.html')
+  const script = read('static/assets/stream-resume.js')
+  const css = read('static/assets/stream-resume.css')
+  const html = offlinePage('断网重连实验', 'sr', lab, script, css, audio)
+  const test = read('static/lab/stream-resume.test.mjs')
+  const localTest = test.replaceAll('../assets/stream-resume.js', './stream-resume.js')
+  if (test === localTest) throw Error('请检查离线测试的模块路径')
+  const notes = `# 断网重连实验
+
+解压后用浏览器打开 index.html。页面内嵌演示和试听音频，离线就能试，不用真的断网。
+
+1. 把断点留在「明天下午」，选「直接追加」，点「模拟重连」和「连续试听」。听听哪一条回答的开头多了四个字。
+2. 换成「对齐再补」，先点「回到断点」，再点「下一段」逐段看。收到「下午有阵雨」时，哪些字可以加进气泡？
+3. 把断点挪到「明天」后面，再试一次。
+
+lab.html、stream-resume.js 和 stream-resume.css 是网站的实验源码。在解压目录下用 Node.js 22.14+ 运行 node stream-resume.test.mjs 可以检查两种恢复方式。
+`
+  return {
+    'index.html': html, 'README.md': notes, 'lab.html': lab,
+    'stream-resume.js': script, 'stream-resume.css': css,
+    'stream-resume.test.mjs': localTest, 'package.json': '{"private":true,"type":"module"}\n'
+  }
+}
+
 function offlinePage(title, className, body, script, css, audio) {
   const styles = read('static/assets/styles.css').split('.hero{')[0].replace(/^@font-face.*$/gm, '')
   const offline = script.replace(/async function loadDialogue\(\) \{[\s\S]*?\n\}/, () => `async function loadDialogue() {
@@ -122,7 +160,8 @@ function archiveLab(dir, files) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv[2] === 'vad') packageVad()
+  if (process.argv[2] === 'stream-resume') archiveLab('content/stream-resume/', streamResumeFiles())
+  else if (process.argv[2] === 'vad') packageVad()
   else if (!process.argv[2] || process.argv[2] === 'barge-in') packageLab()
-  else throw Error('请选择 barge-in 或 vad')
+  else throw Error('请选择 barge-in、vad 或 stream-resume')
 }

@@ -1,0 +1,46 @@
+<section id="lab" class="sr" aria-labelledby="sr-title">
+  <div class="sr-row sr-head">
+    <h2 id="sr-title">断网重连实验</h2>
+    <button id="sr-reset" type="button"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9a8.5 8.5 0 1 1 0 6M4 3v6h6"/></svg>重置</button>
+  </div>
+  <div class="sr-start">
+    <div class="sr-row sr-question"><span class="sr-id">#17</span><strong>明天去深圳，要带伞吗？</strong><span id="sr-state">网络中断</span></div>
+    <div class="sr-sequence" role="group" aria-label="选择在哪一段显示完时断网">
+      <button type="button" data-cut="1" aria-pressed="false" aria-label="在第 1 段明天后断网"><span>01</span>明天</button>
+      <button type="button" data-cut="2" aria-pressed="true" aria-label="在第 2 段下午后断网"><span>02</span>下午</button>
+      <button type="button" data-cut="3" aria-pressed="false" aria-label="在第 3 段有阵雨后断网"><span>03</span>有阵雨</button>
+      <div><span>04</span>建议带伞</div>
+    </div>
+    <div class="sr-row sr-caption"><span id="sr-checkpoint">已保留「明天下午」</span><span>点前三段切换断点</span></div>
+  </div>
+  <div class="sr-controls">
+    <button id="sr-run" type="button"><span>模拟重连</span></button>
+    <button id="sr-step" type="button">下一段</button>
+    <span id="sr-progress" aria-hidden="true"></span>
+    <button type="button" data-play="ab" aria-pressed="false">连续试听</button>
+  </div>
+  <div class="sr-grid">
+    <section class="sr-route" data-side="a" aria-label="A 断点续传">
+      <div class="sr-row sr-top"><b>A</b><strong>断点续传</strong><button type="button" data-play="a" aria-pressed="false">试听 A</button></div>
+      <div class="sr-rule"><span id="sr-after">从第 2 段之后接</span><span>直接追加</span></div>
+      <div class="sr-packets" id="sr-packets-a" aria-label="续传分段"></div>
+      <div class="sr-row sr-divider"><span>手机显示</span><strong id="sr-count-a"></strong></div>
+      <div class="sr-output" id="sr-output-a">明天下午</div>
+      <div class="sr-note" id="sr-note-a"></div>
+    </section>
+    <section class="sr-route" data-side="b" aria-label="B 从头重放">
+      <div class="sr-row sr-top"><b>B</b><strong>从头重放</strong><button type="button" data-play="b" aria-pressed="false">试听 B</button></div>
+      <div class="sr-choice" role="group" aria-label="从头重放时的拼接方式">
+        <button type="button" data-mode-replay="append" aria-pressed="true">直接追加</button>
+        <button type="button" data-mode-replay="align" aria-pressed="false">对齐再补</button>
+      </div>
+      <div class="sr-packets" id="sr-packets-b" aria-label="重放分段"></div>
+      <div class="sr-row sr-divider"><span>手机显示</span><strong id="sr-count-b"></strong></div>
+      <div class="sr-output" id="sr-output-b">明天下午</div>
+      <div class="sr-note" id="sr-note-b"></div>
+    </section>
+  </div>
+  <div class="sr-status" role="status" id="sr-live">点「模拟重连」，看看两边先收到哪个字。</div>
+  <small>两边都在取回 17 号回答。灰框是待收的分段，蓝字是新内容，橙字是重复内容。网页在本地模拟分段，试听用本期视频里的助手语音。</small>
+  <noscript>请开启 JavaScript 操作实验，或回看视频第六至九章。</noscript>
+</section>

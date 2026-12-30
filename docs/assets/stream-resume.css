@@ -1,0 +1,145 @@
+.sr {
+  --blue: #1557a4;
+  --amber: #a43e18;
+  --tone: var(--blue);
+  container: stream / inline-size;
+  margin: 26px 0;
+  padding: 18px 0;
+  border-block: 1px solid var(--line);
+  color: var(--sea-ink);
+  font: 14px/1.55 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.dark .sr { --blue: #87c7ff; --amber: #ffac7c }
+.sr #sr-title { font: 700 18px/1.5 var(--font-sans); margin: 0; letter-spacing: 0 }
+.sr-row,.sr-controls,.sr-choice,.sr-rule,.sr-packets { display: flex; align-items: center; gap: 10px }
+.sr-head,.sr-caption,.sr-divider,.sr-rule { justify-content: space-between }
+.sr button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--chip-bg);
+  min-height: 37px;
+  padding: 6px 12px;
+  border: 1px solid var(--chip-line);
+  border-radius: 9px;
+  font: 650 13px/1.5 var(--font-sans);
+  white-space: nowrap;
+}
+.sr button:hover { background: var(--link-bg-hover) }
+.sr button:active { transform: translateY(1px) }
+.sr button:focus-visible { outline-offset: 2px }
+#sr-reset { color: var(--quiet); padding-inline: 5px; border-color: transparent; background: none }
+#sr-reset:hover { color: var(--sea-ink) }
+.sr-start,.sr-route { background: var(--surface); border: 1px solid var(--line); border-radius: 15px; padding: 16px }
+.sr-start { background: radial-gradient(circle,var(--line) .65px,transparent 1px) 0 0/12px 12px,var(--surface); margin-top: 12px }
+.sr-question { flex-wrap: wrap; gap: 6px 10px }
+.sr-id,.sr-top b {
+  font: 700 14px/26px var(--mono);
+  min-width: 26px;
+  text-align: center;
+  border-radius: 6px;
+  color: var(--tone);
+  background: color-mix(in srgb,var(--tone) 13%,transparent);
+}
+.sr-id { color: inherit; background: var(--chip-bg); line-height: 24px; border: 1px solid var(--chip-line); padding: 0 7px }
+#sr-state { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--amber); font-weight: 650 }
+#sr-state:before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+#sr-state[data-connected] { color: var(--blue) }
+.sr-sequence { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin: 15px 0 10px }
+.sr-sequence > * {
+  display: flex; align-items: center; justify-content: center; gap: 7px; position: relative; color: var(--quiet);
+  min-height: 44px; font-size: 13px; border-radius: 9px; border: 1px dashed var(--chip-line); background: var(--bg-base);
+}
+.sr-sequence button { padding-inline: 2px; border-style: dashed; min-height: 44px }
+.sr-sequence span { font: 12px/1.4 var(--mono); color: var(--quiet) }
+.sr-sequence .sr-kept { border-style: solid; color: var(--sea-ink) }
+.sr-sequence button[aria-pressed=true] { color: var(--sea-ink); background: var(--chip-bg); border: 1px solid var(--sea-ink) }
+.sr-sequence button[aria-pressed=true]::after { content: ''; position: absolute; right: -8px; top: -6px; bottom: -6px; border-left: 2px dashed var(--amber) }
+.sr-caption,.sr-note,.sr small,.sr-divider,.sr-rule { font-size: 13px; color: var(--quiet) }
+#sr-checkpoint { font-weight: 650; color: var(--sea-ink) }
+.sr-controls { margin: 14px 0 }
+.sr button[data-play]::before, #sr-run::before { content: ''; width: 9px; height: 10px; background: currentColor; clip-path: polygon(0 0,100% 50%,0 100%) }
+.sr button[data-play][aria-pressed=true]::before { clip-path: none; border-radius: 1px; height: 9px }
+#sr-run { background: var(--sea-ink); color: var(--foam); min-width: 110px }
+#sr-run:hover { background: var(--lagoon-deep) }
+#sr-run[data-running]::before { clip-path: none; background: linear-gradient(to right,currentColor 33%,transparent 33% 67%,currentColor 67%) }
+#sr-step { min-width: 85px }
+.sr button[data-play] { margin-left: auto; min-width: 89px }
+.sr button[data-play=ab] { min-width: 108px }
+#sr-progress { font: 13px/1.5 var(--mono); color: var(--quiet); white-space: nowrap }
+.sr-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+.sr-route { display: grid; grid-template-rows: auto auto 1fr auto auto auto; gap: 10px; min-width: 0 }
+.sr-route[data-side=b] { --tone: var(--amber) }
+.sr-route.playing { border-color: var(--tone); box-shadow: 0 0 0 1px var(--tone) }
+.sr-top strong { font-size: 16px }
+.sr-choice,.sr-rule { border-radius: 10px; background: var(--link-bg-hover); padding: 3px; gap: 3px; min-height: 40px }
+.sr-rule { padding-inline: 11px }
+.sr-choice button { flex: 1; font-size: 13px; padding: 5px 7px; min-height: 34px; border: 0; color: var(--quiet); background: transparent; border-radius: 8px }
+.sr-choice button[aria-pressed=true] { background: var(--chip-bg); color: var(--sea-ink); box-shadow: var(--shadow-island) }
+.sr-packets { align-content: start; flex-wrap: wrap; font-size: 13px; gap: 4px; min-height: 31px }
+.sr-packets > span {
+  color: var(--quiet); border: 1px dashed var(--chip-line); border-radius: 6px; padding: 4px 6px; white-space: nowrap;
+  background: var(--bg-base);
+}
+.sr-packets > .sr-received { border-style: solid; background: var(--chip-bg) }
+.sr-packets > .sr-current { border-color: var(--sea-ink) }
+.sr-new { color: var(--blue) }
+.sr-dup { color: var(--amber) }
+.sr-skip { text-decoration: line-through; text-decoration-thickness: 1.5px }
+.sr-divider { border-top: 1px solid var(--line); padding-top: 11px }
+.sr-divider strong { color: var(--blue) }
+.sr-divider .sr-warn { color: var(--amber) }
+.sr-output { color: var(--sea-ink); font-size: 18px; line-height: 1.65; font-weight: 700; min-height: 3.3em }
+.sr-output .sr-dup { background: color-mix(in srgb,var(--amber) 13%,transparent); border-radius: 4px }
+.sr-note { min-height: 3.1em; line-height: 1.55 }
+.sr-status { margin: 13px 0 5px; font-size: 14px; font-weight: 650 }
+.sr small { display: block; font-size: 12px; line-height: 1.75 }
+@container stream (max-width: 595px) {
+  .sr-grid { grid-template-columns: 1fr; gap: 10px }
+  .sr-route,.sr-start { padding: 12px }
+  .sr-route { gap: 7px }
+  .sr button { min-height: 39px; padding-inline: 9px }
+  .sr-choice button { min-height: 35px }
+  .sr-output,.sr-note { min-height: 0 }
+  .sr-output { font-size: 17px }
+  .sr-sequence { gap: 10px; margin-top: 12px }
+  .sr-sequence > *, .sr-sequence button { display: flex; flex-direction: column; gap: 1px; padding: 5px 0; font-size: 13px }
+  .sr-sequence button[aria-pressed=true]::after { right: -7px }
+  .sr-caption, .sr-question { font-size: 12px; gap: 5px; flex-wrap: wrap }
+  .sr-question strong { font-size: 13px }
+  .sr-id { padding: 0 5px; font-size: 12px }
+  #sr-state { font-size: 12px }
+  .sr-controls { gap: 6px }
+  #sr-run, .sr button[data-play=ab] { min-width: 0; flex: 1 }
+  #sr-step { min-width: 76px }
+  #sr-progress { display: none }
+}
+@container stream (max-width: 340px) {
+  .sr-controls button { padding-inline: 5px; font-size: 12px; gap: 5px }
+  #sr-step { min-width: 62px }
+  .sr-controls { gap: 4px }
+  .sr-sequence > *, .sr-sequence button { font-size: 12px }
+  .sr-packets { font-size: 12px }
+  .sr-packets > span { padding-inline: 4px }
+  .sr-question strong { font-size: 12px }
+  #sr-state { gap: 3px }
+  .sr-note,.sr-caption { font-size: 12px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sr-packets .sr-current { animation: sr-in .23s ease-out }
+  @keyframes sr-in { from { transform: translateY(3px); opacity: .55 } }
+}
+@media (max-width: 680px) {
+  .article-top h1 { word-break: keep-all; overflow-wrap: anywhere }
+}
+/* 桌面播放器旁显示全片 12 章，手机仍然用展开式章节。 */
+@media (min-width: 881px) {
+  .chapters { padding-block: 10px }
+  .chapters h2 { margin-bottom: 6px }
+  .chapter { padding-block: 5px; font-size: 13px }
+}
+@media (min-width: 881px) and (max-width: 990px) {
+  .chapter { padding-block: 3px }
+}

@@ -7,7 +7,7 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import javascript from 'highlight.js/lib/languages/javascript'
 import css from 'highlight.js/lib/languages/css'
 import bash from 'highlight.js/lib/languages/bash'
-import { audioFile, dialoguePath, readDialogue, vadPath, readVad } from './package-lab.mjs'
+import { audioFile, dialoguePath, readDialogue, vadPath, readVad, streamResumePath, readStreamResume } from './package-lab.mjs'
 
 const site = 'https://tree-lock.github.io'
 const repo = 'https://github.com/tree-lock/tree-lock.github.io'
@@ -74,7 +74,13 @@ for (const folder of files) {
   const e = JSON.parse(read(directory+'episode.json'))
   if (e.draft) continue
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !Number.isInteger(e.episode) || !/^[\w.-]+\.mp4$/.test(e.video) || !/^[\w.-]+$/.test(e.release)) throw Error('校验期号或文件名 '+slug)
-  if (!e.chapters?.length || seconds(e.chapters[0][0])!==0 || !seconds(e.duration) || e.chapters.some(([at],i) => !validTime.test(at) || seconds(at)>=seconds(e.duration) || (i && seconds(at)<=seconds(e.chapters[i-1][0])))) throw Error('请核对章节时间 '+slug)
+  // 页面展示整秒，若提供成片的毫秒时长，字幕和跳转都用实际时长校验。
+  const displayed = seconds(e.duration)
+  if (e.durationMs !== undefined && (!Number.isSafeInteger(e.durationMs) || e.durationMs <= 0 || Math.round(e.durationMs / 1000) !== displayed)) {
+    throw Error('durationMs 应为正整数，四舍五入到秒后应与 duration 相符 '+slug)
+  }
+  const durationMs = e.durationMs ?? displayed * 1000
+  if (!e.chapters?.length || seconds(e.chapters[0][0])!==0 || !displayed || e.chapters.some(([at],i) => !validTime.test(at) || seconds(at)>=durationMs/1000 || (i && seconds(at)<=seconds(e.chapters[i-1][0])))) throw Error('请核对章节时间 '+slug)
   if (entries.some(v=>v.episode===e.episode)) throw Error('期号重复')
   if (e.legacyLab && !/^\/lab\/(?:[a-z0-9-]+\/)?$/.test(e.legacyLab)) throw Error('实验地址格式有误')
   if (!/^[\w-]+\.(png|jpg|webp)$/.test(e.poster)) throw Error('缺少封面文件名')
@@ -88,7 +94,7 @@ for (const folder of files) {
     if (!(from>=0&&to>from) || !lines.length) throw Error('无效字幕 '+slug)
     return {from,to,text:lines.join(' ')}
   })
-  if (Math.abs(cues.at(-1).to-seconds(e.duration))>2) throw Error('字幕和视频时长不匹配 '+slug)
+  if (Math.abs(Math.round(cues.at(-1).to * 1000) - durationMs) > 2000) throw Error('字幕和视频时长不匹配 '+slug)
   const assets='/media/'+slug+'/'
   const watch='/watch/'+slug+'/', post='/posts/'+slug+'/'
   const labZip=existsSync(directory+'lab.zip')
@@ -99,10 +105,11 @@ for (const folder of files) {
   mkdirSync('docs'+assets,{recursive:true})
   if (slug === 'barge-in' && lab) writeFileSync('docs/'+dialoguePath, readDialogue())
   if (slug === 'vad' && lab) writeFileSync('docs/'+vadPath, readVad())
+  if (slug === 'stream-resume' && lab) writeFileSync('docs/'+streamResumePath, readStreamResume())
   for (const f of [e.poster, 'zh-CN.srt',...(labZip?['lab.zip']:[])]) cpSync(directory+f,'docs'+assets+f)
   output(assets+'zh-CN.vtt','WEBVTT\n\n'+raw.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g,'$1.$2'))
   const media = file => versioned('docs',assets+file)
-  entries.push({...e, lab, decode, cover, labZip, post, watch, video, media, slug, poster:media(e.poster), article:article.slice(article.indexOf('\n')).trim(), cues})
+  entries.push({...e, durationMs, lab, decode, cover, labZip, post, watch, video, media, slug, poster:media(e.poster), article:article.slice(article.indexOf('\n')).trim(), cues})
 }
 entries.sort((a,b)=>b.episode-a.episode)
 if (!entries.length) throw Error('至少保留一期已发布内容')
@@ -121,7 +128,7 @@ function renderMarkdown(e) {
   let section=0, pending='', anchor='', decoded=false
   function syncButton(at, text) {
     if(!at) return ''
-    if(!validTime.test(at) || seconds(at)>=seconds(e.duration)) throw Error('无效的视频时间 '+at)
+    if(!validTime.test(at) || seconds(at)>=e.durationMs/1000) throw Error('无效的视频时间 '+at)
     const label = stamp(seconds(at))
     return `<button type="button" class="sync" data-sec="${seconds(at)}" aria-label="从 ${label} 播放${escape(text)}" title="播放对应视频">${icon('play',14)}${label}</button>`
   }
