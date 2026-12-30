@@ -94,7 +94,8 @@ for (const folder of readdirSync('content', { withFileTypes: true })) {
   const marks = tokens.filter(t => t.type === 'html')
     .map(t => t.text.trim().match(/^<!--\s*(?:lab\s+)?(\d\d:[0-5]\d(?:\.\d{3})?)(?:\s+#[a-z][a-z0-9-]*)?\s*-->$/)?.[1])
     .filter(Boolean)
-  for (const at of [...marks, ...e.chapters.map(([time]) => time)]) {
+  // 首章固定从零开始，片头可以有一段无对白的音乐。其余跳转仍需对齐字幕。
+  for (const at of [...marks, ...e.chapters.slice(1).map(([time]) => time)]) {
     if (at.includes('.')) assert.ok(starts.includes(seconds(at)), '跳转应对齐字幕起点 ' + slug + ' ' + at)
   }
   const times = marks.map(seconds)
