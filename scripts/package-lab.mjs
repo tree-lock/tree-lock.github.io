@@ -32,14 +32,46 @@ export function readVad(file = 'content/vad/dialogue.wav') {
   return bytes
 }
 
-// 第三期的正常回答与重复回答都来自审核后的公开示例。
-export const streamResumePath = 'media/stream-resume/dialogue.wav'
-export function readStreamResume(file = 'content/stream-resume/dialogue.wav') {
+// 只收录逐期核对过的成片助手对白，在线和离线使用同一份音频。
+export const interactiveLabs = new Map([
+  ['stream-resume', {
+    title: '断网重连实验', prefix: 'sr', size: 364076,
+    digest: '08b60b83fec331bb5d50b2b9c71412b2aaab25c1c1bd43764d0efce71438f945',
+    notes: `# 断网重连实验
+
+解压后用浏览器打开 index.html。页面内嵌演示和试听音频，离线就能试，不用真的断网。
+
+1. 把断点留在「明天下午」，选「直接追加」，点「模拟重连」和「连续试听」。听听哪一条回答的开头多了四个字。
+2. 换成「对齐再补」，先点「回到断点」，再点「下一段」逐段看。收到「下午有阵雨」时，哪些字可以加进气泡？
+3. 把断点挪到「明天」后面，再试一次。
+
+lab.html、stream-resume.js 和 stream-resume.css 是网站的实验源码。在解压目录下用 Node.js 22.14+ 运行 node stream-resume.test.mjs 可以检查两种恢复方式。
+`
+  }],
+  ['stop-continue', {
+    title: '停止与续写实验', prefix: 'sc', size: 419468,
+    digest: '64a8d1a5e393fc62447922d9c8947b8a9c82d9121aa242aeecf1965d92c87d2e',
+    notes: `# 停止与续写实验
+
+解压后用浏览器打开 index.html。时间轴和景点回复都在本地模拟，试听只用视频中的助手对白，无需联网或打开麦克风。
+
+1. 选「已取消」，点「连点两次继续」。对比 A 直接续写和 B 先查状态，再试听两边的回答。为什么会听见两次「第四」？
+2. 重置后点「下一步」逐步看。收到 17 号任务的取消结果之前，A 和 B 分别创建了几份续写？
+3. 把原任务结果切换到「已完成」或「查不清」，再试一次。观察哪次能取回原答案，哪次要等确认。
+
+lab.html、stop-continue.js 和 stop-continue.css 是网站的实验源码。在解压目录下用 Node.js 22.14+ 运行 node stop-continue.test.mjs 可以检查模拟结果。
+`
+  }]
+])
+
+export function readLabDialogue(slug, file = 'content/' + slug + '/dialogue.wav') {
+  const spec = interactiveLabs.get(slug)
+  if (!spec) throw Error('未知实验 ' + slug)
   const info = lstatSync(file)
-  if (!info.isFile() || info.size !== 364076) throw Error('请核对第三期试听文件大小')
+  if (!info.isFile() || info.size !== spec.size) throw Error('请核对试听文件大小 ' + slug)
   const bytes = readFileSync(file)
-  if (createHash('sha256').update(bytes).digest('hex') !== '08b60b83fec331bb5d50b2b9c71412b2aaab25c1c1bd43764d0efce71438f945') {
-    throw Error('第三期试听文件与已核对的对话不一致')
+  if (createHash('sha256').update(bytes).digest('hex') !== spec.digest) {
+    throw Error('试听文件与已核对的对话不一致 ' + slug)
   }
   return bytes
 }
@@ -93,29 +125,20 @@ function packageVad() {
   })
 }
 
-export function streamResumeFiles() {
-  const audio = readStreamResume().toString('base64')
-  const lab = read('content/stream-resume/lab.html')
-  const script = read('static/assets/stream-resume.js')
-  const css = read('static/assets/stream-resume.css')
-  const html = offlinePage('断网重连实验', 'sr', lab, script, css, audio)
-  const test = read('static/lab/stream-resume.test.mjs')
-  const localTest = test.replaceAll('../assets/stream-resume.js', './stream-resume.js')
-  if (test === localTest) throw Error('请检查离线测试的模块路径')
-  const notes = `# 断网重连实验
-
-解压后用浏览器打开 index.html。页面内嵌演示和试听音频，离线就能试，不用真的断网。
-
-1. 把断点留在「明天下午」，选「直接追加」，点「模拟重连」和「连续试听」。听听哪一条回答的开头多了四个字。
-2. 换成「对齐再补」，先点「回到断点」，再点「下一段」逐段看。收到「下午有阵雨」时，哪些字可以加进气泡？
-3. 把断点挪到「明天」后面，再试一次。
-
-lab.html、stream-resume.js 和 stream-resume.css 是网站的实验源码。在解压目录下用 Node.js 22.14+ 运行 node stream-resume.test.mjs 可以检查两种恢复方式。
-`
+export function interactiveFiles(slug) {
+  const audio = readLabDialogue(slug).toString('base64')
+  const { title, prefix, notes } = interactiveLabs.get(slug)
+  const lab = read('content/' + slug + '/lab.html')
+  const script = read('static/assets/' + slug + '.js')
+  const css = read('static/assets/' + slug + '.css')
+  const html = offlinePage(title, prefix, lab, script, css, audio)
+  const test = read('static/lab/' + slug + '.test.mjs')
+  const localTest = test.replaceAll('../assets/' + slug + '.js', './' + slug + '.js')
+  if (test === localTest) throw Error('请检查离线测试的模块路径 ' + slug)
   return {
     'index.html': html, 'README.md': notes, 'lab.html': lab,
-    'stream-resume.js': script, 'stream-resume.css': css,
-    'stream-resume.test.mjs': localTest, 'package.json': '{"private":true,"type":"module"}\n'
+    [slug + '.js']: script, [slug + '.css']: css,
+    [slug + '.test.mjs']: localTest, 'package.json': '{"private":true,"type":"module"}\n'
   }
 }
 
@@ -160,8 +183,9 @@ function archiveLab(dir, files) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv[2] === 'stream-resume') archiveLab('content/stream-resume/', streamResumeFiles())
-  else if (process.argv[2] === 'vad') packageVad()
-  else if (!process.argv[2] || process.argv[2] === 'barge-in') packageLab()
-  else throw Error('请选择 barge-in、vad 或 stream-resume')
+  const slug = process.argv[2]
+  if (interactiveLabs.has(slug)) archiveLab('content/' + slug + '/', interactiveFiles(slug))
+  else if (slug === 'vad') packageVad()
+  else if (!slug || slug === 'barge-in') packageLab()
+  else throw Error('请选择 barge-in、vad、stream-resume 或 stop-continue')
 }

@@ -1,6 +1,6 @@
 # TreeZLock
 
-[首页](https://tree-lock.github.io/) · [第三期《AI 回答到一半断网了，重连后要重发问题吗？》](https://tree-lock.github.io/posts/stream-resume/) · [第二期《为什么我咳嗽了一声，AI 就闭嘴了？》](https://tree-lock.github.io/posts/vad/) · [第一期《为什么你打断了 AI，它却还在继续说话？》](https://tree-lock.github.io/posts/barge-in/) · [订阅更新](https://tree-lock.github.io/feed.xml)
+[首页](https://tree-lock.github.io/) · [第四期《点了停止，还能从原处接着写吗？》](https://tree-lock.github.io/posts/stop-continue/) · [第三期《AI 回答到一半断网了，重连后要重发问题吗？》](https://tree-lock.github.io/posts/stream-resume/) · [第二期《为什么我咳嗽了一声，AI 就闭嘴了？》](https://tree-lock.github.io/posts/vad/) · [第一期《为什么你打断了 AI，它却还在继续说话？》](https://tree-lock.github.io/posts/barge-in/) · [订阅更新](https://tree-lock.github.io/feed.xml)
 
 每期用一篇互动博客讲清一个前端问题。可以先看视频，点章节或字幕定位，再顺着正文读代码、动手做实验。点小节标题旁的时间，就能回看对应的视频片段。
 
@@ -23,7 +23,7 @@ pnpm run preview
 
 1. 在 `episode.json` 填写标题、摘要、标签、发布日期（YYYY-MM-DD）、时长（MM:SS）和章节。可另填准确时长 `durationMs`，以毫秒为单位，四舍五入到秒后应与 `duration` 一致。章节从 `00:00` 开始，按时间递增。核对期号、`release` 标签与 `video` 文件名。`credit` 默认说明旁白使用作者本人授权的 AI 合成音色，按本期实际情况修改，注明音频来源。
 2. 在 `article.md` 写正文，首行一级标题与 `title` 完全一致。首页使用这一期的标题、摘要和封面。要自定义首页插图，可在本期目录添加静态片段 `cover.html`，整个入口已有链接，插图中无需再放按钮或链接。
-3. 添加视频封面 `poster.png` 和同版字幕 `zh-CN.srt`。末条字幕结束时间与视频时长相差不能超过两秒。即使成片已带字幕，仍需提供 SRT，用于逐句跳转和下载。
+3. 添加视频封面 `poster.png` 和同版字幕 `zh-CN.srt`。若末句之后留有纯配乐，可以在 `episode.json` 里用 `outroMs` 标出实测片尾时长（0 到 5000 毫秒）。扣除片尾后，与末条字幕结束时间的差值不能超过两秒。即使成片已带字幕，仍需提供 SRT，用于逐句跳转和下载。
 4. 核对内容与素材授权后，将 `draft` 改为 `false`，构建、检查并预览本期。发布后首页、RSS 和站点地图都指向同一个地址 `/posts/turn-taking/`。
 
 ### 全系列视频与封面字体
@@ -82,16 +82,22 @@ pnpm run preview
 
 实验在浏览器本地模拟分段。三个断点的试听都只使用第三期成片里的助手对白，不需要访问麦克风。运行 `node scripts/package-lab.mjs stream-resume` 更新[离线包](https://tree-lock.github.io/media/stream-resume/lab.zip)，再构建并检查。`node static/lab/stream-resume.test.mjs` 直接测试页面使用的[拼接逻辑](static/assets/stream-resume.js)。
 
+### 第四期的停止与续写实验
+
+打开[停止与续写实验](https://tree-lock.github.io/posts/stop-continue/#lab)，选择原任务的结果，再点「连点两次继续」。可点击毫秒数跳到某次请求或回执，连续试听时留意同一气泡里有几次「第四」。时间与地名是演示预设，声音来自第四期成片中的四段助手对白。
+
+执行 `node static/lab/stop-continue.test.mjs` 核对三种结果和试听顺序。编辑源码后，运行 `node scripts/package-lab.mjs stop-continue` 更新[离线包](https://tree-lock.github.io/media/stop-continue/lab.zip)，再构建和检查。
+
 ## 发布视频与站点
 
 成片单独托管在 GitHub Releases，GitHub Pages 从 `main` 分支的 `/docs` 目录发布。**MP4 放在仓库外，录音样本和模型权重请始终保留在本地。** 第一期使用 [ep-01](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-01) 中的 `EP01-Barge-In-v9.mp4`（夜间版，含并行解码与串行对照），时长 4 分 45 秒。
 
-第二期使用 [ep-02](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-02) 中的 `EP02-VAD-v5.mp4`，时长 3 分 52 秒。第三期使用 [ep-03](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-03) 中的 `EP03-A3-rain.mp4`，时长 3 分 58 秒。后续可用已登录的 GitHub CLI 创建 Release 并附上成片。文件名及大小写须与 `episode.json` 的 `video` 一致。
+第二期使用 [ep-02](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-02) 中的 `EP02-VAD-v5.mp4`，时长 3 分 52 秒。第三期使用 [ep-03](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-03) 中的 `EP03-A3-rain.mp4`，时长 3 分 58 秒。第四期使用 [ep-04](https://github.com/tree-lock/tree-lock.github.io/releases/tag/ep-04) 中的 `EP04-timeline.mp4`，时长 4 分 59 秒。后续可用已登录的 GitHub CLI 创建 Release 并附上成片。文件名及大小写须与 `episode.json` 的 `video` 一致。
 
 ```sh
-gh release create ep-04 "$HOME/Movies/EP04-turn-taking.mp4" --title "EP04" --notes "本期使用 AI 旁白。"
+gh release create ep-05 "$HOME/Movies/EP05-turn-taking.mp4" --title "EP05" --notes "本期使用 AI 旁白。"
 # 仅在已有 Release 且附件缺失时改用这一条
-gh release upload ep-04 "$HOME/Movies/EP04-turn-taking.mp4"
+gh release upload ep-05 "$HOME/Movies/EP05-turn-taking.mp4"
 ```
 
 确认本地预览能播放视频、跳转到对应时间、下载字幕，实验与视频能互相暂停后，检查暂存文件再推送。包含自定义插图或实验时，也要暂存对应的源文件。
@@ -102,6 +108,6 @@ pnpm run check
 git add -- content/turn-taking/episode.json content/turn-taking/article.md \
   content/turn-taking/poster.png content/turn-taking/zh-CN.srt docs
 git diff --cached --stat
-git commit -m "发布第四期互动博客"
+git commit -m "发布新一期互动博客"
 git push origin main
 ```

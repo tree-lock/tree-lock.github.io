@@ -7,7 +7,7 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import javascript from 'highlight.js/lib/languages/javascript'
 import css from 'highlight.js/lib/languages/css'
 import bash from 'highlight.js/lib/languages/bash'
-import { audioFile, dialoguePath, readDialogue, vadPath, readVad, streamResumePath, readStreamResume } from './package-lab.mjs'
+import { audioFile, dialoguePath, readDialogue, vadPath, readVad, interactiveLabs, readLabDialogue } from './package-lab.mjs'
 
 const site = 'https://tree-lock.github.io'
 const repo = 'https://github.com/tree-lock/tree-lock.github.io'
@@ -80,6 +80,11 @@ for (const folder of files) {
     throw Error('durationMs 应为正整数，四舍五入到秒后应与 duration 相符 '+slug)
   }
   const durationMs = e.durationMs ?? displayed * 1000
+  // 成片含片尾配乐时，单独标注留白，字幕保持原来的结束时间。
+  const { outroMs = 0 } = e
+  if (!Number.isSafeInteger(outroMs) || outroMs < 0 || outroMs > 5000 || outroMs >= durationMs) {
+    throw Error('outroMs 应为 0 到 5000 之间的整数毫秒，且小于成片时长 '+slug)
+  }
   if (!e.chapters?.length || seconds(e.chapters[0][0])!==0 || !displayed || e.chapters.some(([at],i) => !validTime.test(at) || seconds(at)>=durationMs/1000 || (i && seconds(at)<=seconds(e.chapters[i-1][0])))) throw Error('请核对章节时间 '+slug)
   if (entries.some(v=>v.episode===e.episode)) throw Error('期号重复')
   if (e.legacyLab && !/^\/lab\/(?:[a-z0-9-]+\/)?$/.test(e.legacyLab)) throw Error('实验地址格式有误')
@@ -94,7 +99,7 @@ for (const folder of files) {
     if (!(from>=0&&to>from) || !lines.length) throw Error('无效字幕 '+slug)
     return {from,to,text:lines.join(' ')}
   })
-  if (Math.abs(Math.round(cues.at(-1).to * 1000) - durationMs) > 2000) throw Error('字幕和视频时长不匹配 '+slug)
+  if (Math.abs(Math.round(cues.at(-1).to * 1000) - (durationMs - outroMs)) > 2000) throw Error('字幕和视频时长不匹配 '+slug)
   const assets='/media/'+slug+'/'
   const watch='/watch/'+slug+'/', post='/posts/'+slug+'/'
   const labZip=existsSync(directory+'lab.zip')
@@ -105,7 +110,7 @@ for (const folder of files) {
   mkdirSync('docs'+assets,{recursive:true})
   if (slug === 'barge-in' && lab) writeFileSync('docs/'+dialoguePath, readDialogue())
   if (slug === 'vad' && lab) writeFileSync('docs/'+vadPath, readVad())
-  if (slug === 'stream-resume' && lab) writeFileSync('docs/'+streamResumePath, readStreamResume())
+  if (interactiveLabs.has(slug) && lab) writeFileSync('docs'+assets+'dialogue.wav', readLabDialogue(slug))
   for (const f of [e.poster, 'zh-CN.srt',...(labZip?['lab.zip']:[])]) cpSync(directory+f,'docs'+assets+f)
   output(assets+'zh-CN.vtt','WEBVTT\n\n'+raw.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g,'$1.$2'))
   const media = file => versioned('docs',assets+file)

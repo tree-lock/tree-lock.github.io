@@ -3,7 +3,7 @@ import { resolve, sep } from 'node:path'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { Marked } from 'marked'
-import { audioFile, dialoguePath, readDialogue, vadPath, readVad, streamResumePath, readStreamResume, streamResumeFiles } from './package-lab.mjs'
+import { audioFile, dialoguePath, readDialogue, vadPath, readVad, interactiveLabs, readLabDialogue, interactiveFiles } from './package-lab.mjs'
 
 const root = resolve('docs')
 const base = 'https://tree-lock.github.io'
@@ -11,9 +11,14 @@ const read = file => readFileSync(file, 'utf8')
 const values = (source, pattern) => Array.from(source.matchAll(pattern), match => match[1])
 const seconds = stamp => stamp.replace(',', '.').split(':').reduce((n, part) => n * 60 + Number(part), 0)
 const pages = []
+const labAudio = new Map(Array.from(interactiveLabs.keys(), slug => ['media/' + slug + '/dialogue.wav', slug]))
 let links = 0
 for (const name of readdirSync(root, { recursive: true })) {
-  if (name === dialoguePath || name === vadPath || name === streamResumePath) continue
+  if (name === dialoguePath || name === vadPath) continue
+  if (labAudio.has(name)) {
+    readLabDialogue(labAudio.get(name), 'docs/' + name)
+    continue
+  }
   assert.ok(!audioFile.test(name) && !/\.(mp4|dat|mov|safetensors|onnx|env)$/i.test(name), '不应公开 ' + name)
   if (!name.endsWith('.html')) continue
   pages.push(name)
@@ -56,34 +61,41 @@ for (const folder of readdirSync('content', { withFileTypes: true })) {
 
   const html = read('docs' + post + 'index.html')
   const lab = existsSync(source + 'lab.html')
-  if (slug === 'stream-resume') assert.ok(lab, '缺少断网重连实验')
+  const spec = interactiveLabs.get(slug)
+  if (spec) assert.ok(lab, '缺少' + spec.title)
   assert.equal([...html.matchAll(/\sid="lab"/g)].length, Number(lab), '实验数量 ' + slug)
   if (lab) {
     assert.ok(html.includes(read(source + 'lab.html').trim()), '实验未内嵌 ' + slug)
     for (const ext of ['js', 'css']) assert.ok(html.includes('/assets/' + slug + '.' + ext), '实验资源 ' + slug)
-    if (slug === 'stream-resume') {
-      const audio = readStreamResume('docs/' + streamResumePath)
-      assert.ok(audio.equals(readStreamResume()), '第三期试听文件不一致')
-      for (const id of ['sr-run', 'sr-step', 'sr-output-a', 'sr-output-b', 'sr-reset']) {
-        assert.equal(html.split('id="' + id + '"').length, 2, '第三期控件缺失或重复 ' + id)
+    if (spec) {
+      const audio = readLabDialogue(slug, media + 'dialogue.wav')
+      assert.ok(audio.equals(readLabDialogue(slug)), slug + ' 试听文件不一致')
+      for (const suffix of ['run', 'step', 'output-a', 'output-b', 'reset']) {
+        const id = spec.prefix + '-' + suffix
+        assert.equal(html.split('id="' + id + '"').length, 2, '控件缺失或重复 ' + id)
       }
       assert.deepEqual(values(html, /data-play="([^"]*)"/g).sort(), ['a', 'ab', 'b'])
-      assert.deepEqual(values(html, /data-cut="([^"]*)"/g).sort(), ['1', '2', '3'])
-      assert.deepEqual(values(html, /data-mode-replay="([^"]*)"/g).sort(), ['align', 'append'])
-      const files = streamResumeFiles()
-      for (const file of ['stream-resume.js', 'stream-resume.css']) {
+      if (slug === 'stream-resume') {
+        assert.deepEqual(values(html, /data-cut="([^"]*)"/g).sort(), ['1', '2', '3'])
+        assert.deepEqual(values(html, /data-mode-replay="([^"]*)"/g).sort(), ['align', 'append'])
+      }
+      if (slug === 'stop-continue') {
+        assert.deepEqual(values(html, /data-status="([^"]*)"/g).sort(), ['cancelled', 'completed', 'unknown'])
+      }
+      const files = interactiveFiles(slug)
+      for (const file of [slug + '.js', slug + '.css']) {
         assert.equal(read('docs/assets/' + file), files[file], '在线资源未更新 ' + file)
       }
       const zip = media + 'lab.zip'
-      assert.ok(readFileSync(zip).equals(readFileSync(source + 'lab.zip')), '第三期离线包未更新')
+      assert.ok(readFileSync(zip).equals(readFileSync(source + 'lab.zip')), slug + ' 离线包未更新')
       assert.deepEqual(execFileSync('unzip', ['-Z1', zip], {encoding:'utf8'}).trim().split('\n').sort(),
-        Object.keys(files).sort(), '第三期离线包文件清单不符')
+        Object.keys(files).sort(), slug + ' 离线包文件清单不符')
       for (const [file, content] of Object.entries(files)) {
         const bundled = execFileSync('unzip', ['-p', zip, file], {encoding:'utf8', maxBuffer: 2**21})
-        assert.ok(bundled === content, '第三期离线文件未更新 ' + file)
-        if (file === 'index.html') assert.ok(!bundled.includes('fetch(') && bundled.includes(audio.toString('base64')), '第三期离线音频必须与在线版一致')
+        assert.ok(bundled === content, slug + ' 离线文件未更新 ' + file)
+        if (file === 'index.html') assert.ok(!bundled.includes('fetch(') && bundled.includes(audio.toString('base64')), slug + ' 离线音频必须与在线版一致')
       }
-      execFileSync(process.execPath, ['static/lab/stream-resume.test.mjs'], { stdio:'inherit' })
+      execFileSync(process.execPath, ['static/lab/' + slug + '.test.mjs'], { stdio:'inherit' })
     }
     if (slug === 'vad') {
       assert.ok(readVad('docs/' + vadPath).equals(readVad()), '第二期试听文件不一致')
@@ -117,6 +129,8 @@ for (const folder of readdirSync('content', { withFileTypes: true })) {
     assert.equal(Math.round(e.durationMs / 1000), seconds(e.duration), '成片时长和显示时长不一致 ' + slug)
   }
   const durationMs = e.durationMs ?? seconds(e.duration) * 1000
+  const { outroMs = 0 } = e
+  assert.ok(Number.isSafeInteger(outroMs) && outroMs >= 0 && outroMs <= 5000 && outroMs < durationMs, '片尾留白时长 ' + slug)
   const duration = durationMs / 1000
   const chapters = e.chapters.map(([at]) => seconds(at))
   assert.match(e.duration, /^\d\d:[0-5]\d$/, '时长格式 ' + slug)
@@ -130,7 +144,7 @@ for (const folder of readdirSync('content', { withFileTypes: true })) {
   assert.ok(starts.length && starts.length === srt.trim().split(/\r?\n\r?\n+/).length, '字幕格式 ' + slug)
   const ends = values(srt, / --> (\d\d:\d\d:\d\d,\d{3})$/gm)
   assert.equal(ends.length, starts.length, '字幕结束时间 ' + slug)
-  assert.ok(Math.abs(Math.round(seconds(ends.at(-1)) * 1000) - durationMs) <= 2000, '字幕和视频时长不匹配 ' + slug)
+  assert.ok(Math.abs(Math.round(seconds(ends.at(-1)) * 1000) - (durationMs - outroMs)) <= 2000, '字幕和视频时长不匹配 ' + slug)
   assert.deepEqual(values(html, /class="jump cue" data-sec="([^"]+)"/g).map(Number), starts, '逐句字幕 ' + slug)
   assert.equal(read(media + 'zh-CN.srt'), srt)
   const vtt = srt.trim().replaceAll('\r', '').replace(/(\d\d:\d\d:\d\d),(\d{3})/g, '$1.$2')
